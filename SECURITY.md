@@ -14,5 +14,13 @@
 4. **Secret & Credential Hygiene:**
    - Only `AMPLIFY_BACKEND_URL` and `AMPLIFY_BACKEND_PUBLISHABLE_KEY` are inlined into the frontend bundle.
    - `.env*`, `.secrets/`, `amplify.local.json`, and `docs/proof-private/` are excluded in `.gitignore`.
-5. **Verification:**
+5. **Phase 2 & 3 Record Controls (Finances & Insurance):**
+   - `expenses`, `budgets`, `savings_goals`, `recurring_bills`, `insurance_policies`, and `insurance_payments` enable RLS, grant access only to `authenticated`, and deny `anon` entirely.
+   - Writes require `private.is_family_writer(family_id)` (active `family_admin` or `adult_member`); inserts also require `created_by = auth.uid()`. `viewer` members are read-only.
+   - Reads require active family membership through `private.can_view_family_record(...)` and one of: `SHARED`, ownership (`created_by = auth.uid()`), or `SELECTED_MEMBERS` with the caller in `visible_to_user_ids`.
+   - Insurance policies default to `PRIVATE`. Insurance payment rows are only visible/writable when the caller can already access the parent policy through RLS; payments cannot be attached to another member's private policy.
+   - Selected-member visibility requires at least one selected user ID at the database constraint level; isolation is still enforced by active family membership.
+6. **Verification:**
    - `scripts/test-phase1-rls.mjs` tests signed-out denial, cross-family read isolation, viewer write restriction, email-mismatch rejection, and single-use invitation enforcement directly against the Data API.
+   - `scripts/test-phase2-3-rls.mjs` tests signed-out denial, private/selected/shared visibility, viewer read-only enforcement, adult-member editing, outsider isolation, insurance policy privacy, and payment visibility inheritance against the Data API.
+   - Both scripts were executed against the local stack and the deployed `preview` environment; test users were deleted afterward.

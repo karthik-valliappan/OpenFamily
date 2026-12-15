@@ -35,9 +35,9 @@ const MODULES = [
   },
   {
     name: 'Our Finances & Insurance',
-    tag: 'Coming in Phase 2–3',
+    tag: 'Phase 2–3 Live',
     description:
-      'Household expenses, budgets, savings goals, and family protection policy renewals.',
+      'Household expenses, monthly budgets, savings goals, recurring bills, and private-by-default insurance policies with renewal tracking.',
     icon: Wallet,
     highlight: false,
   },
@@ -194,7 +194,7 @@ export function LandingView({
             </div>
             <div className="flex items-center gap-2 text-xs font-medium text-stone-500">
               <MessageSquareHeart className="h-4 w-4 text-amber-700" />
-              Phase 1 Foundation Live
+              Phase 1–3 Live
             </div>
           </div>
         </section>

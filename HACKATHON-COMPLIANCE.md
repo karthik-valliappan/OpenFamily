@@ -30,6 +30,8 @@
 | 2026-12-15 | AWS CLI upgrade & `tecfaro` verify | `aws --version` & `aws sts get-caller-identity --profile tecfaro` | `aws-cli/2.44.0`, Account `632752100301` |
 | 2026-12-15 | Agent Toolkit + Amplify skill install | `aws agent-toolkit add-skill --skill-name aws-amplify` | `aws-amplify (v3)` verified; log saved in `docs/proof-private/agent-toolkit-install.txt` |
 | 2026-12-15 | Amplify Gen 3 app creation & deploy | `aws amplifygen3 create` / `aws amplifygen3 deploy` (`us-west-2`) | `openfamily` (`preview`: `https://preview-slnx--openfamily.amplify.app`, deployment `2fqrua1mgh`, migration `20261215115807_create_phase1_family_core` applied) |
+| 2026-12-15 | Phase 2–3 local validation | `npm run lint`, `npm run build`, `aws amplifygen3 local run`, `local db lint --level error`, `npm run test:rls` (Phase 1 + Phase 2/3 scripts) | Lint/build passed; local migration applied cleanly; DB lint error-level clean; both local RLS suites passed; local stack stopped after tests |
+| 2026-12-15 | Phase 2–3 preview deploy & verification | `aws amplifygen3 deploy -e preview --profile tecfaro --region us-west-2`; `aws amplifygen3 db lint -e preview --level error`; `npm run test:rls` against preview backend | Deployment `4fptx4qlzc` succeeded; migration `20261215123536_create_phase2_finances_and_phase3_insurance` applied; `preview` URL and backend `/health` returned 200; deployed Phase 1 + Phase 2/3 RLS tests passed; test users deleted |
 
 ---
 

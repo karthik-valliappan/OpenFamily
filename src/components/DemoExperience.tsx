@@ -150,12 +150,12 @@ export function DemoExperience({ onBack, onSignIn }: DemoExperienceProps) {
           <div className="rounded-2xl border border-stone-200 bg-white p-5">
             <div className="flex items-center gap-2 text-sm font-semibold text-stone-900">
               <Home className="h-4 w-4 text-amber-700" />
-              Roadmap Modules (Coming Soon)
+              Roadmap Modules
             </div>
             <ul className="mt-3 space-y-2.5 text-xs text-stone-600">
               <li className="flex items-center gap-2">
-                <Wallet className="h-4 w-4 text-stone-400" />
-                Our Finances &amp; Insurance (Phase 2–3)
+                <Wallet className="h-4 w-4 text-emerald-700" />
+                Our Finances &amp; Insurance (Phase 2–3 Live)
               </li>
               <li className="flex items-center gap-2">
                 <Calendar className="h-4 w-4 text-stone-400" />
@@ -179,12 +179,13 @@ export function DemoExperience({ onBack, onSignIn }: DemoExperienceProps) {
           <div className="rounded-2xl border border-emerald-200 bg-emerald-50/70 p-5 text-xs text-emerald-950">
             <div className="flex items-center gap-2 font-semibold">
               <Shield className="h-4 w-4 text-emerald-700" />
-              Phase 1 Live Backend
+              Phase 1–3 Live Backend
             </div>
             <p className="mt-1.5 leading-relaxed">
-              Sign in to create your own private family, assign roles, and issue
-              hashed single-use invitations backed by Amplify Gen 3 PostgreSQL
-              RLS.
+              Sign in to create your own private family, assign roles, issue
+              hashed single-use invitations, and manage expenses, budgets,
+              savings goals, bills, and insurance policies backed by Amplify
+              Gen 3 PostgreSQL RLS.
             </p>
           </div>
         </aside>

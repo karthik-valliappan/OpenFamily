@@ -18,6 +18,7 @@ import {
   XCircle,
 } from 'lucide-react'
 import { getBackend } from '../lib/backend'
+import { FinancesView } from './finances/FinancesView'
 import type {
   CreatedInvitation,
   Family,
@@ -42,7 +43,6 @@ interface FamilyDashboardProps {
 
 const COMING_SOON_MODULES = [
   { name: 'Our Journey', phase: 'Phase 5', icon: BookHeart },
-  { name: 'Our Finances & Insurance', phase: 'Phase 2–3', icon: Wallet },
   { name: 'Our Calendar', phase: 'Phase 4', icon: Calendar },
   { name: 'Our Vault (Private S3)', phase: 'Phase 5', icon: FolderLock },
   { name: 'Home Tasks & Our Space', phase: 'Phase 6', icon: CheckSquare },
@@ -55,7 +55,7 @@ export function FamilyDashboard({
   onClearInviteToken,
   onSignedOut,
 }: FamilyDashboardProps) {
-  const [tab, setTab] = useState<'home' | 'settings'>('home')
+  const [tab, setTab] = useState<'home' | 'finances' | 'settings'>('home')
   const [loading, setLoading] = useState(true)
   const [statusMessage, setStatusMessage] = useState<string | null>(null)
   const [errorMessage, setErrorMessage] = useState<string | null>(null)
@@ -92,6 +92,8 @@ export function FamilyDashboard({
     (m) => m.user_id === user.id && m.status === 'active',
   )
   const isAdmin = myMembership?.role === 'family_admin'
+  const canWriteFinance =
+    isAdmin || myMembership?.role === 'adult_member'
 
   const loadFamilyDetails = useCallback(async (familyId: string) => {
     const backend = getBackend()
@@ -429,6 +431,19 @@ export function FamilyDashboard({
 
             <button
               type="button"
+              onClick={() => setTab('finances')}
+              className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-medium ${
+                tab === 'finances'
+                  ? 'bg-stone-900 text-white'
+                  : 'text-stone-700 hover:bg-stone-100'
+              }`}
+            >
+              <Wallet className="h-3.5 w-3.5" />
+              Finances &amp; Insurance
+            </button>
+
+            <button
+              type="button"
               onClick={() => setTab('settings')}
               className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-medium ${
                 tab === 'settings'
@@ -541,6 +556,17 @@ export function FamilyDashboard({
               </button>
             </form>
           </section>
+        ) : tab === 'finances' ? (
+          <FinancesView
+            key={selectedFamily.id}
+            familyId={selectedFamily.id}
+            user={{ id: user.id, email: user.email }}
+            members={members}
+            memberProfiles={memberProfiles}
+            canWrite={canWriteFinance}
+            setStatusMessage={setStatusMessage}
+            setErrorMessage={setErrorMessage}
+          />
         ) : tab === 'home' ? (
           <div className="grid gap-6 lg:grid-cols-3">
             <section className="space-y-5 lg:col-span-2">
@@ -572,13 +598,38 @@ export function FamilyDashboard({
 
               <div className="rounded-2xl border border-stone-200 bg-white p-6">
                 <h2 className="text-base font-semibold text-stone-900">
-                  Upcoming Family Modules (Coming Soon)
+                  Family Modules
                 </h2>
                 <p className="mt-1 text-xs text-stone-500">
-                  Phase 1 delivers authentication, family spaces, role-based
-                  permissions, and secure invitations. Subsequent phases unlock
-                  each module below.
+                  Our Finances &amp; Insurance is live with expenses, budgets,
+                  savings goals, recurring bills, and private-by-default
+                  insurance policies. Remaining modules are coming soon.
                 </p>
+
+                <button
+                  type="button"
+                  onClick={() => setTab('finances')}
+                  className="mt-4 flex w-full flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-300 bg-amber-50/70 p-4 text-left transition hover:bg-amber-100/70"
+                >
+                  <div className="flex items-center gap-3">
+                    <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-amber-700 text-white">
+                      <Wallet className="h-4 w-4" />
+                    </div>
+                    <div>
+                      <p className="text-sm font-semibold text-stone-900">
+                        Our Finances &amp; Insurance
+                      </p>
+                      <p className="text-xs text-stone-600">
+                        Track spending, budgets, savings, bills, and insurance
+                        policies.
+                      </p>
+                    </div>
+                  </div>
+                  <span className="rounded-full bg-amber-700 px-2.5 py-0.5 text-[11px] font-medium text-white">
+                    Phase 2–3 Live · Open
+                  </span>
+                </button>
+
                 <div className="mt-4 grid gap-3 sm:grid-cols-2">
                   {COMING_SOON_MODULES.map((mod) => {
                     const Icon = mod.icon

@@ -4,7 +4,7 @@
 
 OpenFamily is an AI-powered shared digital home for couples and families. It brings family organization, financial awareness, protection planning, communication, and memories into one secure, collaborative experience.
 
-> **Build status:** Planning / Phase 1 implementation  
+> **Build status:** Phase 1–3 implemented and deployed to Amplify preview (`us-west-2`)
 > **AWS account:** Existing account  
 > **AWS application region:** `us-west-2` (US West – Oregon)  
 > **Hosting and backend:** AWS Amplify  
@@ -369,18 +369,52 @@ Do not implement full finance, insurance, calendar, memory uploads, chat, or Bed
 
 ---
 
+### Phase 2–3 implementation — delivered
+
+- **Phase 2 — Our Finances:** expense add/edit/delete with payer, category, date, notes, and privacy; monthly category budgets with spending progress; savings goals with progress; recurring bills with next-due tracking and estimated monthly total.
+- **Phase 3 — Insurance:** private-by-default policy portfolio supporting term life, life/savings, health, family floater, vehicle, home, and other policies; renewal tracking; payment history; separate life-cover and health-cover summaries (never combined into one unlike total).
+- **Shared security:** `PRIVATE`, `SHARED`, and `SELECTED_MEMBERS` visibility enforced by PostgreSQL RLS; `viewer` members are read-only; payment visibility inherits from the parent policy.
+- **Tests:** `scripts/test-phase2-3-rls.mjs` validates visibility, roles, cross-family isolation, and payment inheritance through the Data API.
+
+## 7.1 Local development and verification
+
+```bash
+npm install
+npm run lint
+npm run build
+
+# Option A: run against the local Amplify Gen 3 stack (requires Docker)
+aws amplifygen3 local run
+# In a second terminal, point the test script at the local endpoint and key
+export AMPLIFY_BACKEND_URL=http://localhost:3001
+export AMPLIFY_BACKEND_PUBLISHABLE_KEY=hpk_v1.local
+export TEST_USER_PASSWORD='choose-a-throwaway-test-password'
+npm run test:rls
+aws amplifygen3 local stop
+
+# Option B: run RLS tests against the deployed preview backend
+aws amplifygen3 backend info -e preview --profile tecfaro --region us-west-2 --output json
+# Set AMPLIFY_BACKEND_URL, AMPLIFY_BACKEND_PUBLISHABLE_KEY, and TEST_USER_PASSWORD in your shell, then:
+npm run test:rls
+
+# Deploy (preview is the default; production requires explicit confirmation)
+aws amplifygen3 deploy -e preview --profile tecfaro --region us-west-2
+```
+
+Never commit `.env*`, `.secrets/`, `amplify.local.json`, `docs/proof-private/`, or test credentials. Only `AMPLIFY_BACKEND_URL` and `AMPLIFY_BACKEND_PUBLISHABLE_KEY` are safe to inline into the browser bundle, and neither is stored in the repository.
+
 ## 8. Suggested delivery roadmap
 
-| Phase | Scope |
-|---|---|
-| Phase 1 | Foundation, authentication, family onboarding, secure dashboard |
-| Phase 2 | Expenses, budgets, savings goals, recurring bills |
-| Phase 3 | Insurance portfolio and policy renewal tracking |
-| Phase 4 | Calendar, events, reminders |
-| Phase 5 | Our Journey, milestones, photos, albums, private S3 storage |
-| Phase 6 | Tasks, grocery lists, family space |
-| Phase 7 | Bedrock assistant, contextual search, summaries, controlled actions |
-| Phase 8 | Security hardening, accessibility, performance, demo readiness |
+| Phase | Scope | Status |
+|---|---|---|
+| Phase 1 | Foundation, authentication, family onboarding, secure dashboard | Delivered |
+| Phase 2 | Expenses, budgets, savings goals, recurring bills | Delivered |
+| Phase 3 | Insurance portfolio and policy renewal tracking | Delivered |
+| Phase 4 | Calendar, events, reminders | Planned |
+| Phase 5 | Our Journey, milestones, photos, albums, private S3 storage | Planned |
+| Phase 6 | Tasks, grocery lists, family space | Planned |
+| Phase 7 | Bedrock assistant, contextual search, summaries, controlled actions | Planned |
+| Phase 8 | Security hardening, accessibility, performance, demo readiness | Planned |
 
 Prioritize a complete, coherent user journey over partially implemented modules.
 
