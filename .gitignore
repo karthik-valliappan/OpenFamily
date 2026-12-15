@@ -1,0 +1,36 @@
+# Dependencies
+node_modules/
+.pnp
+.pnp.js
+
+# Build outputs
+dist/
+dist-ssr/
+build/
+*.local
+
+# Environment & secrets (never commit real credentials or personal data)
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+
+# Private hackathon proof / unredacted screenshots
+docs/proof-private/
+
+# Amplify local state / generated sensitive outputs
+.amplify/
+amplify_outputs*.json
+
+# Logs & OS
+logs/
+*.log
+npm-debug.log*
+.DS_Store
+Thumbs.db
+
+# Editor
+.vscode/*
+!.vscode/extensions.json
+.idea/
