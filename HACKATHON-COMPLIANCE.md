@@ -47,9 +47,9 @@
 ---
 
 ## 4. Ship-Gate Checklist (Signed-Out Browser)
-- [ ] Public Amplify HTTPS URL loads without login wall (safe synthetic judge/demo experience available).
-- [ ] Backend APIs and database respond cleanly.
-- [ ] `Our Journey` (Personal Expression) and core Phase 1 workflows work on desktop & mobile.
-- [ ] No console errors, broken assets, or real personal/family data exposed.
-- [ ] Demo video (< 3:00) verbally mentions *AWS Amplify Your Ideas Competition* and description starts with `#AWSAmplifyCompetition`.
-- [ ] Builder Center article (500+ words) published with `#personal-expression` and all required links.
+- [x] Public Amplify HTTPS URL (`https://openfamily.amplify.app`) loads `200 OK` without login wall (safe synthetic judge/demo experience available via **Explore Interactive Demo**).
+- [x] Backend APIs and database (`evv6judyau`, 5 migrations applied, 0 pending) respond cleanly.
+- [x] `Our Journey` (Personal Expression) and all core non-AI modules work on desktop & mobile.
+- [x] No console errors, broken assets, or real personal/family data exposed.
+- [ ] Record & upload Demo Video (< 3:00, verbally mentions *AWS Amplify Your Ideas Competition*, description starts with `#AWSAmplifyCompetition`) — script ready in [DEMO-VIDEO-SCRIPT.md](docs/DEMO-VIDEO-SCRIPT.md).
+- [ ] Publish Builder Center article (500+ words, `#personal-expression`, links) — draft ready in [BUILDER-CENTER-ARTICLE.md](docs/BUILDER-CENTER-ARTICLE.md).
