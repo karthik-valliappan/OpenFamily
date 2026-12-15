@@ -34,3 +34,9 @@ Thumbs.db
 .vscode/*
 !.vscode/extensions.json
 .idea/
+
+.secrets/
+/amplify.local.json
+
+# TypeScript incremental build info
+*.tsbuildinfo

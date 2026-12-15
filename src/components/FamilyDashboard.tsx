@@ -1,0 +1,881 @@
+import { useCallback, useEffect, useState, type FormEvent } from 'react'
+import {
+  BookHeart,
+  Calendar,
+  Check,
+  CheckSquare,
+  Copy,
+  FolderLock,
+  Home,
+  LogOut,
+  Plus,
+  Settings,
+  Shield,
+  Sparkles,
+  UserPlus,
+  Users,
+  Wallet,
+  XCircle,
+} from 'lucide-react'
+import { getBackend } from '../lib/backend'
+import type {
+  CreatedInvitation,
+  Family,
+  FamilyInvitationRow,
+  FamilyMemberRow,
+  FamilyRole,
+  UserProfile,
+} from '../types/family'
+
+interface SessionUser {
+  id: string
+  email: string
+  name?: string | null
+}
+
+interface FamilyDashboardProps {
+  user: SessionUser
+  initialInviteToken: string | null
+  onClearInviteToken: () => void
+  onSignedOut: () => void
+}
+
+const COMING_SOON_MODULES = [
+  { name: 'Our Journey', phase: 'Phase 5', icon: BookHeart },
+  { name: 'Our Finances & Insurance', phase: 'Phase 2–3', icon: Wallet },
+  { name: 'Our Calendar', phase: 'Phase 4', icon: Calendar },
+  { name: 'Our Vault (Private S3)', phase: 'Phase 5', icon: FolderLock },
+  { name: 'Home Tasks & Our Space', phase: 'Phase 6', icon: CheckSquare },
+  { name: 'OpenFamily AI (Bedrock)', phase: 'Phase 7', icon: Sparkles },
+]
+
+export function FamilyDashboard({
+  user,
+  initialInviteToken,
+  onClearInviteToken,
+  onSignedOut,
+}: FamilyDashboardProps) {
+  const [tab, setTab] = useState<'home' | 'settings'>('home')
+  const [loading, setLoading] = useState(true)
+  const [statusMessage, setStatusMessage] = useState<string | null>(null)
+  const [errorMessage, setErrorMessage] = useState<string | null>(null)
+
+  const [profile, setProfile] = useState<UserProfile | null>(null)
+  const [displayNameInput, setDisplayNameInput] = useState(user.name || '')
+  const [bioInput, setBioInput] = useState('')
+
+  const [families, setFamilies] = useState<Family[]>([])
+  const [selectedFamilyId, setSelectedFamilyId] = useState<string | null>(null)
+  const [members, setMembers] = useState<FamilyMemberRow[]>([])
+  const [memberProfiles, setMemberProfiles] = useState<
+    Record<string, UserProfile>
+  >({})
+  const [invitations, setInvitations] = useState<FamilyInvitationRow[]>([])
+
+  const [newFamilyName, setNewFamilyName] = useState('')
+  const [newFamilyTagline, setNewFamilyTagline] = useState('')
+  const [creatingFamily, setCreatingFamily] = useState(false)
+
+  const [inviteEmail, setInviteEmail] = useState('')
+  const [inviteRole, setInviteRole] = useState<FamilyRole>('adult_member')
+  const [issuedInvite, setIssuedInvite] = useState<CreatedInvitation | null>(
+    null,
+  )
+  const [copiedInvite, setCopiedInvite] = useState(false)
+
+  const [manualToken, setManualToken] = useState(initialInviteToken ?? '')
+
+  const selectedFamily =
+    families.find((f) => f.id === selectedFamilyId) ?? families[0] ?? null
+
+  const myMembership = members.find(
+    (m) => m.user_id === user.id && m.status === 'active',
+  )
+  const isAdmin = myMembership?.role === 'family_admin'
+
+  const loadFamilyDetails = useCallback(async (familyId: string) => {
+    const backend = getBackend()
+    const { data: memData, error: memErr } = await backend
+      .from('family_members')
+      .select('*')
+      .eq('family_id', familyId)
+      .eq('status', 'active')
+      .order('joined_at', { ascending: true })
+
+    if (memErr) {
+      setErrorMessage(memErr.message)
+      return
+    }
+
+    const activeMembers = (memData ?? []) as FamilyMemberRow[]
+    setMembers(activeMembers)
+
+    const userIds = activeMembers.map((m) => m.user_id)
+    if (userIds.length > 0) {
+      const { data: profData } = await backend
+        .from('user_profiles')
+        .select('*')
+        .in('id', userIds)
+      const map: Record<string, UserProfile> = {}
+      for (const p of (profData ?? []) as UserProfile[]) {
+        map[p.id] = p
+      }
+      setMemberProfiles(map)
+    } else {
+      setMemberProfiles({})
+    }
+
+    const { data: invData } = await backend
+      .from('family_invitations')
+      .select('*')
+      .eq('family_id', familyId)
+      .order('created_at', { ascending: false })
+    setInvitations((invData ?? []) as FamilyInvitationRow[])
+  }, [])
+
+  const bootstrap = useCallback(async () => {
+    setLoading(true)
+    setErrorMessage(null)
+    try {
+      const backend = getBackend()
+
+      const { data: existingProfile } = await backend
+        .from('user_profiles')
+        .select('*')
+        .eq('id', user.id)
+        .maybeSingle()
+
+      if (!existingProfile) {
+        const { data: upserted, error: upsertErr } = await backend
+          .from('user_profiles')
+          .upsert(
+            {
+              id: user.id,
+              display_name: user.name?.trim() || user.email.split('@')[0],
+              email: user.email,
+            },
+            { onConflict: 'id' },
+          )
+          .select()
+          .single()
+
+        if (upsertErr) {
+          setErrorMessage(upsertErr.message)
+        } else if (upserted) {
+          const p = upserted as UserProfile
+          setProfile(p)
+          setDisplayNameInput(p.display_name)
+          setBioInput(p.bio ?? '')
+        }
+      } else {
+        const p = existingProfile as UserProfile
+        setProfile(p)
+        setDisplayNameInput(p.display_name)
+        setBioInput(p.bio ?? '')
+      }
+
+      const { data: famData, error: famErr } = await backend
+        .from('families')
+        .select('*')
+        .order('created_at', { ascending: true })
+
+      if (famErr) {
+        setErrorMessage(famErr.message)
+        return
+      }
+
+      const famList = (famData ?? []) as Family[]
+      setFamilies(famList)
+
+      if (famList.length > 0) {
+        const targetId =
+          selectedFamilyId && famList.some((f) => f.id === selectedFamilyId)
+            ? selectedFamilyId
+            : famList[0].id
+        setSelectedFamilyId(targetId)
+        await loadFamilyDetails(targetId)
+      } else {
+        setSelectedFamilyId(null)
+        setMembers([])
+        setInvitations([])
+      }
+    } finally {
+      setLoading(false)
+    }
+  }, [loadFamilyDetails, selectedFamilyId, user.email, user.id, user.name])
+
+  useEffect(() => {
+    void bootstrap()
+  }, [bootstrap])
+
+  async function handleSelectFamily(familyId: string) {
+    setSelectedFamilyId(familyId)
+    setIssuedInvite(null)
+    await loadFamilyDetails(familyId)
+  }
+
+  async function handleCreateFamily(e: FormEvent) {
+    e.preventDefault()
+    if (!newFamilyName.trim()) return
+    setCreatingFamily(true)
+    setErrorMessage(null)
+    setStatusMessage(null)
+    try {
+      const backend = getBackend()
+      const { data, error } = await backend.rpc('create_family_with_admin', {
+        p_name: newFamilyName.trim(),
+        p_tagline: newFamilyTagline.trim(),
+      })
+      if (error) {
+        setErrorMessage(error.message)
+        return
+      }
+      const created = data as Family
+      setNewFamilyName('')
+      setNewFamilyTagline('')
+      setStatusMessage(`Created family "${created.name}".`)
+      setSelectedFamilyId(created.id)
+      await bootstrap()
+    } finally {
+      setCreatingFamily(false)
+    }
+  }
+
+  async function handleAcceptInvitation(tokenValue: string) {
+    const clean = tokenValue.trim()
+    if (!clean) return
+    setErrorMessage(null)
+    setStatusMessage(null)
+    const backend = getBackend()
+    const { data, error } = await backend.rpc('accept_family_invitation', {
+      p_token: clean,
+    })
+    if (error) {
+      setErrorMessage(error.message)
+      return
+    }
+    const rows = Array.isArray(data) ? data : [data]
+    const joined = rows[0] as { family_id?: string; role?: string } | undefined
+    setManualToken('')
+    onClearInviteToken()
+    setStatusMessage('Invitation accepted! Welcome to your family space.')
+    if (joined?.family_id) {
+      setSelectedFamilyId(joined.family_id)
+    }
+    await bootstrap()
+  }
+
+  async function handleIssueInvite(e: FormEvent) {
+    e.preventDefault()
+    if (!selectedFamily || !inviteEmail.trim()) return
+    setErrorMessage(null)
+    setStatusMessage(null)
+    const backend = getBackend()
+    const { data, error } = await backend.rpc('create_family_invitation', {
+      p_family_id: selectedFamily.id,
+      p_invited_email: inviteEmail.trim(),
+      p_role: inviteRole,
+      p_expires_hours: 72,
+    })
+    if (error) {
+      setErrorMessage(error.message)
+      return
+    }
+    const rows = Array.isArray(data) ? data : [data]
+    const created = rows[0] as CreatedInvitation | undefined
+    if (created) {
+      setIssuedInvite(created)
+      setInviteEmail('')
+      setCopiedInvite(false)
+      await loadFamilyDetails(selectedFamily.id)
+    }
+  }
+
+  async function handleRevokeInvite(invitationId: string) {
+    if (!selectedFamily) return
+    setErrorMessage(null)
+    const backend = getBackend()
+    const { error } = await backend
+      .from('family_invitations')
+      .update({ status: 'revoked' })
+      .eq('id', invitationId)
+    if (error) {
+      setErrorMessage(error.message)
+      return
+    }
+    await loadFamilyDetails(selectedFamily.id)
+  }
+
+  async function handleRoleChange(memberId: string, role: FamilyRole) {
+    if (!selectedFamily) return
+    setErrorMessage(null)
+    const backend = getBackend()
+    const { error } = await backend
+      .from('family_members')
+      .update({ role, updated_at: new Date().toISOString() })
+      .eq('id', memberId)
+    if (error) {
+      setErrorMessage(error.message)
+      return
+    }
+    setStatusMessage('Member role updated.')
+    await loadFamilyDetails(selectedFamily.id)
+  }
+
+  async function handleRemoveMember(memberId: string) {
+    if (!selectedFamily) return
+    setErrorMessage(null)
+    const backend = getBackend()
+    const { error } = await backend
+      .from('family_members')
+      .update({ status: 'removed', updated_at: new Date().toISOString() })
+      .eq('id', memberId)
+    if (error) {
+      setErrorMessage(error.message)
+      return
+    }
+    setStatusMessage('Member removed from family.')
+    await loadFamilyDetails(selectedFamily.id)
+  }
+
+  async function handleSaveProfile(e: FormEvent) {
+    e.preventDefault()
+    if (!profile) return
+    setErrorMessage(null)
+    setStatusMessage(null)
+    const backend = getBackend()
+    const { data, error } = await backend
+      .from('user_profiles')
+      .update({
+        display_name: displayNameInput.trim() || profile.display_name,
+        bio: bioInput.trim() || null,
+        updated_at: new Date().toISOString(),
+      })
+      .eq('id', user.id)
+      .select()
+      .single()
+
+    if (error) {
+      setErrorMessage(error.message)
+      return
+    }
+    setProfile(data as UserProfile)
+    setStatusMessage('Profile saved.')
+    if (selectedFamily) {
+      await loadFamilyDetails(selectedFamily.id)
+    }
+  }
+
+  async function handleSignOut() {
+    await getBackend().auth.signOut()
+    onSignedOut()
+  }
+
+  function inviteLinkFor(token: string) {
+    return `${window.location.origin}/?invite=${encodeURIComponent(token)}`
+  }
+
+  async function copyInviteLink(token: string) {
+    await navigator.clipboard.writeText(inviteLinkFor(token))
+    setCopiedInvite(true)
+  }
+
+  return (
+    <div className="min-h-screen bg-stone-50">
+      <header className="border-b border-stone-200 bg-white">
+        <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-4 px-6 py-4">
+          <div className="flex items-center gap-3">
+            <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-amber-700 text-white">
+              <BookHeart className="h-5 w-5" />
+            </div>
+            <div>
+              <span className="text-base font-bold text-stone-900">
+                OpenFamily
+              </span>
+              <p className="text-xs text-stone-500">
+                Signed in as {profile?.display_name ?? user.email}
+              </p>
+            </div>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2">
+            {families.length > 0 && (
+              <select
+                aria-label="Selected family"
+                value={selectedFamily?.id ?? ''}
+                onChange={(e) => void handleSelectFamily(e.target.value)}
+                className="rounded-lg border border-stone-300 bg-white px-3 py-1.5 text-xs font-medium text-stone-800"
+              >
+                {families.map((f) => (
+                  <option key={f.id} value={f.id}>
+                    {f.name}
+                  </option>
+                ))}
+              </select>
+            )}
+
+            <button
+              type="button"
+              onClick={() => setTab('home')}
+              className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-medium ${
+                tab === 'home'
+                  ? 'bg-stone-900 text-white'
+                  : 'text-stone-700 hover:bg-stone-100'
+              }`}
+            >
+              <Home className="h-3.5 w-3.5" />
+              Our Home
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setTab('settings')}
+              className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-medium ${
+                tab === 'settings'
+                  ? 'bg-stone-900 text-white'
+                  : 'text-stone-700 hover:bg-stone-100'
+              }`}
+            >
+              <Settings className="h-3.5 w-3.5" />
+              Family &amp; Roles
+            </button>
+
+            <button
+              type="button"
+              onClick={() => void handleSignOut()}
+              className="inline-flex items-center gap-1.5 rounded-lg border border-stone-300 px-3 py-1.5 text-xs font-medium text-stone-700 hover:bg-stone-100"
+            >
+              <LogOut className="h-3.5 w-3.5" />
+              Sign Out
+            </button>
+          </div>
+        </div>
+      </header>
+
+      <main className="mx-auto max-w-6xl space-y-6 px-6 py-8">
+        {statusMessage && (
+          <div className="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-900">
+            {statusMessage}
+          </div>
+        )}
+        {errorMessage && (
+          <div className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">
+            {errorMessage}
+          </div>
+        )}
+
+        {(initialInviteToken || families.length === 0) && (
+          <section className="rounded-2xl border border-amber-200 bg-amber-50/70 p-6">
+            <h2 className="text-sm font-semibold text-amber-950">
+              Accept a Family Invitation
+            </h2>
+            <p className="mt-1 text-xs text-amber-900">
+              Paste an invitation token (or open your invitation link) while
+              signed in with the invited email address.
+            </p>
+            <div className="mt-3 flex flex-wrap gap-2">
+              <input
+                type="text"
+                value={manualToken}
+                onChange={(e) => setManualToken(e.target.value)}
+                placeholder="Paste invitation token"
+                className="min-w-[260px] flex-1 rounded-lg border border-amber-300 bg-white px-3 py-2 text-xs"
+              />
+              <button
+                type="button"
+                onClick={() => void handleAcceptInvitation(manualToken)}
+                className="rounded-lg bg-amber-700 px-4 py-2 text-xs font-semibold text-white hover:bg-amber-800"
+              >
+                Accept Invitation
+              </button>
+            </div>
+          </section>
+        )}
+
+        {loading ? (
+          <div className="rounded-2xl border border-stone-200 bg-white p-10 text-center text-sm text-stone-500">
+            Loading your family space...
+          </div>
+        ) : !selectedFamily ? (
+          <section className="mx-auto max-w-lg rounded-2xl border border-stone-200 bg-white p-7">
+            <h2 className="text-lg font-bold text-stone-900">
+              Create Your First Family Space
+            </h2>
+            <p className="mt-1 text-sm text-stone-600">
+              Start your shared digital home. You will become the family
+              administrator and can invite other members securely.
+            </p>
+            <form onSubmit={handleCreateFamily} className="mt-5 space-y-4">
+              <div>
+                <label className="block text-xs font-medium text-stone-700">
+                  Family Name
+                </label>
+                <input
+                  type="text"
+                  required
+                  value={newFamilyName}
+                  onChange={(e) => setNewFamilyName(e.target.value)}
+                  placeholder="The Rivera-Chen Family"
+                  className="mt-1 w-full rounded-lg border border-stone-300 px-3 py-2 text-sm"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-medium text-stone-700">
+                  Family Tagline (Optional)
+                </label>
+                <input
+                  type="text"
+                  value={newFamilyTagline}
+                  onChange={(e) => setNewFamilyTagline(e.target.value)}
+                  placeholder="Our shared home and journey"
+                  className="mt-1 w-full rounded-lg border border-stone-300 px-3 py-2 text-sm"
+                />
+              </div>
+              <button
+                type="submit"
+                disabled={creatingFamily}
+                className="inline-flex items-center gap-2 rounded-xl bg-amber-700 px-5 py-2.5 text-sm font-semibold text-white hover:bg-amber-800 disabled:opacity-60"
+              >
+                <Plus className="h-4 w-4" />
+                {creatingFamily ? 'Creating...' : 'Create Family'}
+              </button>
+            </form>
+          </section>
+        ) : tab === 'home' ? (
+          <div className="grid gap-6 lg:grid-cols-3">
+            <section className="space-y-5 lg:col-span-2">
+              <div className="rounded-2xl border border-stone-200 bg-white p-6">
+                <div className="flex flex-wrap items-start justify-between gap-4">
+                  <div>
+                    <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-medium text-emerald-800">
+                      <Shield className="h-3.5 w-3.5" />
+                      Role: {myMembership?.role ?? 'member'}
+                    </span>
+                    <h1 className="mt-2 text-2xl font-bold text-stone-900">
+                      {selectedFamily.name}
+                    </h1>
+                    {selectedFamily.tagline && (
+                      <p className="mt-1 text-sm text-stone-600">
+                        {selectedFamily.tagline}
+                      </p>
+                    )}
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setTab('settings')}
+                    className="rounded-lg border border-stone-300 px-3 py-1.5 text-xs font-medium text-stone-700 hover:bg-stone-100"
+                  >
+                    Manage Members &amp; Invites
+                  </button>
+                </div>
+              </div>
+
+              <div className="rounded-2xl border border-stone-200 bg-white p-6">
+                <h2 className="text-base font-semibold text-stone-900">
+                  Upcoming Family Modules (Coming Soon)
+                </h2>
+                <p className="mt-1 text-xs text-stone-500">
+                  Phase 1 delivers authentication, family spaces, role-based
+                  permissions, and secure invitations. Subsequent phases unlock
+                  each module below.
+                </p>
+                <div className="mt-4 grid gap-3 sm:grid-cols-2">
+                  {COMING_SOON_MODULES.map((mod) => {
+                    const Icon = mod.icon
+                    return (
+                      <div
+                        key={mod.name}
+                        className="flex items-center justify-between rounded-xl border border-stone-200 bg-stone-50/70 p-3.5"
+                      >
+                        <div className="flex items-center gap-2.5">
+                          <Icon className="h-4 w-4 text-amber-700" />
+                          <span className="text-sm font-medium text-stone-800">
+                            {mod.name}
+                          </span>
+                        </div>
+                        <span className="rounded-full bg-stone-200/70 px-2 py-0.5 text-[11px] font-medium text-stone-600">
+                          {mod.phase}
+                        </span>
+                      </div>
+                    )
+                  })}
+                </div>
+              </div>
+            </section>
+
+            <aside className="space-y-5">
+              <div className="rounded-2xl border border-stone-200 bg-white p-5">
+                <div className="flex items-center gap-2 text-sm font-semibold text-stone-900">
+                  <Users className="h-4 w-4 text-amber-700" />
+                  Members ({members.length})
+                </div>
+                <ul className="mt-4 space-y-3">
+                  {members.map((m) => {
+                    const p = memberProfiles[m.user_id]
+                    const label = p?.display_name || p?.email || m.user_id
+                    return (
+                      <li
+                        key={m.id}
+                        className="flex items-center justify-between gap-2 text-sm"
+                      >
+                        <span className="truncate font-medium text-stone-800">
+                          {label}
+                          {m.user_id === user.id ? ' (You)' : ''}
+                        </span>
+                        <span className="shrink-0 rounded-md bg-stone-100 px-2 py-0.5 text-xs text-stone-600">
+                          {m.role}
+                        </span>
+                      </li>
+                    )
+                  })}
+                </ul>
+              </div>
+            </aside>
+          </div>
+        ) : (
+          <div className="grid gap-6 lg:grid-cols-2">
+            <section className="space-y-6">
+              <div className="rounded-2xl border border-stone-200 bg-white p-6">
+                <h2 className="text-base font-semibold text-stone-900">
+                  Your Profile
+                </h2>
+                <form onSubmit={handleSaveProfile} className="mt-4 space-y-3">
+                  <div>
+                    <label className="block text-xs font-medium text-stone-700">
+                      Display Name
+                    </label>
+                    <input
+                      type="text"
+                      required
+                      value={displayNameInput}
+                      onChange={(e) => setDisplayNameInput(e.target.value)}
+                      className="mt-1 w-full rounded-lg border border-stone-300 px-3 py-2 text-sm"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-medium text-stone-700">
+                      Bio
+                    </label>
+                    <input
+                      type="text"
+                      value={bioInput}
+                      onChange={(e) => setBioInput(e.target.value)}
+                      placeholder="Short note for your family"
+                      className="mt-1 w-full rounded-lg border border-stone-300 px-3 py-2 text-sm"
+                    />
+                  </div>
+                  <button
+                    type="submit"
+                    className="rounded-lg bg-stone-900 px-4 py-2 text-xs font-semibold text-white hover:bg-stone-800"
+                  >
+                    Save Profile
+                  </button>
+                </form>
+              </div>
+
+              <div className="rounded-2xl border border-stone-200 bg-white p-6">
+                <h2 className="text-base font-semibold text-stone-900">
+                  Create Another Family
+                </h2>
+                <form onSubmit={handleCreateFamily} className="mt-4 space-y-3">
+                  <input
+                    type="text"
+                    required
+                    value={newFamilyName}
+                    onChange={(e) => setNewFamilyName(e.target.value)}
+                    placeholder="Family name"
+                    className="w-full rounded-lg border border-stone-300 px-3 py-2 text-sm"
+                  />
+                  <input
+                    type="text"
+                    value={newFamilyTagline}
+                    onChange={(e) => setNewFamilyTagline(e.target.value)}
+                    placeholder="Tagline (optional)"
+                    className="w-full rounded-lg border border-stone-300 px-3 py-2 text-sm"
+                  />
+                  <button
+                    type="submit"
+                    disabled={creatingFamily}
+                    className="rounded-lg border border-stone-300 px-4 py-2 text-xs font-semibold text-stone-800 hover:bg-stone-100"
+                  >
+                    {creatingFamily ? 'Creating...' : 'Create Family'}
+                  </button>
+                </form>
+              </div>
+            </section>
+
+            <section className="space-y-6">
+              <div className="rounded-2xl border border-stone-200 bg-white p-6">
+                <h2 className="text-base font-semibold text-stone-900">
+                  Family Members — {selectedFamily.name}
+                </h2>
+                <ul className="mt-4 space-y-3">
+                  {members.map((m) => {
+                    const p = memberProfiles[m.user_id]
+                    const label = p?.display_name || p?.email || m.user_id
+                    return (
+                      <li
+                        key={m.id}
+                        className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-stone-100 p-3"
+                      >
+                        <div>
+                          <p className="text-sm font-medium text-stone-900">
+                            {label}
+                            {m.user_id === user.id ? ' (You)' : ''}
+                          </p>
+                          <p className="text-xs text-stone-500">
+                            {p?.email ?? ''}
+                          </p>
+                        </div>
+
+                        {isAdmin && m.user_id !== user.id ? (
+                          <div className="flex items-center gap-2">
+                            <select
+                              aria-label={`Role for ${label}`}
+                              value={m.role}
+                              onChange={(e) =>
+                                void handleRoleChange(
+                                  m.id,
+                                  e.target.value as FamilyRole,
+                                )
+                              }
+                              className="rounded-lg border border-stone-300 px-2 py-1 text-xs"
+                            >
+                              <option value="family_admin">family_admin</option>
+                              <option value="adult_member">adult_member</option>
+                              <option value="viewer">viewer</option>
+                            </select>
+                            <button
+                              type="button"
+                              onClick={() => void handleRemoveMember(m.id)}
+                              className="rounded-lg border border-red-200 px-2.5 py-1 text-xs font-medium text-red-700 hover:bg-red-50"
+                            >
+                              Remove
+                            </button>
+                          </div>
+                        ) : (
+                          <span className="rounded-md bg-stone-100 px-2.5 py-1 text-xs font-medium text-stone-700">
+                            {m.role}
+                          </span>
+                        )}
+                      </li>
+                    )
+                  })}
+                </ul>
+              </div>
+
+              {isAdmin && (
+                <div className="rounded-2xl border border-stone-200 bg-white p-6">
+                  <div className="flex items-center gap-2 text-base font-semibold text-stone-900">
+                    <UserPlus className="h-4 w-4 text-amber-700" />
+                    Invite Family Member
+                  </div>
+                  <form onSubmit={handleIssueInvite} className="mt-4 space-y-3">
+                    <input
+                      type="email"
+                      required
+                      value={inviteEmail}
+                      onChange={(e) => setInviteEmail(e.target.value)}
+                      placeholder="partner@example.com"
+                      className="w-full rounded-lg border border-stone-300 px-3 py-2 text-sm"
+                    />
+                    <div className="flex gap-2">
+                      <select
+                        value={inviteRole}
+                        onChange={(e) =>
+                          setInviteRole(e.target.value as FamilyRole)
+                        }
+                        className="rounded-lg border border-stone-300 px-3 py-2 text-sm"
+                      >
+                        <option value="adult_member">adult_member</option>
+                        <option value="viewer">viewer</option>
+                        <option value="family_admin">family_admin</option>
+                      </select>
+                      <button
+                        type="submit"
+                        className="flex-1 rounded-lg bg-amber-700 px-4 py-2 text-sm font-semibold text-white hover:bg-amber-800"
+                      >
+                        Create Invite Link
+                      </button>
+                    </div>
+                  </form>
+
+                  {issuedInvite && (
+                    <div className="mt-4 rounded-xl border border-amber-200 bg-amber-50 p-4 text-xs">
+                      <p className="font-semibold text-amber-950">
+                        Copyable Invitation Link (shown once, bound to{' '}
+                        {issuedInvite.invited_email})
+                      </p>
+                      <div className="mt-2 flex items-center gap-2">
+                        <input
+                          type="text"
+                          readOnly
+                          value={inviteLinkFor(issuedInvite.token)}
+                          className="flex-1 rounded border border-amber-300 bg-white px-2.5 py-1.5 font-mono text-[11px]"
+                        />
+                        <button
+                          type="button"
+                          onClick={() =>
+                            void copyInviteLink(issuedInvite.token)
+                          }
+                          className="inline-flex items-center gap-1 rounded bg-amber-800 px-3 py-1.5 font-semibold text-white"
+                        >
+                          {copiedInvite ? (
+                            <>
+                              <Check className="h-3.5 w-3.5" />
+                              Copied
+                            </>
+                          ) : (
+                            <>
+                              <Copy className="h-3.5 w-3.5" />
+                              Copy
+                            </>
+                          )}
+                        </button>
+                      </div>
+                    </div>
+                  )}
+
+                  {invitations.length > 0 && (
+                    <div className="mt-5 border-t border-stone-100 pt-4">
+                      <h3 className="text-xs font-semibold uppercase tracking-wider text-stone-500">
+                        Invitations
+                      </h3>
+                      <ul className="mt-2 space-y-2">
+                        {invitations.map((inv) => (
+                          <li
+                            key={inv.id}
+                            className="flex items-center justify-between text-xs"
+                          >
+                            <div>
+                              <span className="font-medium text-stone-800">
+                                {inv.invited_email}
+                              </span>{' '}
+                              <span className="text-stone-500">
+                                ({inv.role} · {inv.status})
+                              </span>
+                            </div>
+                            {inv.status === 'pending' && (
+                              <button
+                                type="button"
+                                onClick={() => void handleRevokeInvite(inv.id)}
+                                className="inline-flex items-center gap-1 text-red-700 hover:underline"
+                              >
+                                <XCircle className="h-3.5 w-3.5" />
+                                Revoke
+                              </button>
+                            )}
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+                  )}
+                </div>
+              )}
+            </section>
+          </div>
+        )}
+      </main>
+    </div>
+  )
+}

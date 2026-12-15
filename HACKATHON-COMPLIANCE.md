@@ -19,16 +19,16 @@
 ## 2. AWS Agent Toolkit & Amplify Skill Proof
 > Keep unredacted screenshots and raw credential outputs in `docs/proof-private/` (gitignored). Record redacted verification details below.
 
-- **AWS CLI Version:** *(Upgrade to `>= 2.43.0` required for `aws amplifygen3`)*
-- **AWS Agent Toolkit Status:** *(Pending installation)*
-- **Amplify Skill (`aws-amplify`):** *(Pending installation & agent reload)*
+- **AWS CLI Version:** `aws-cli/2.44.0 Python/3.14.10 Windows/11 exe/AMD64`
+- **AWS Agent Toolkit Status:** Installed and active
+- **Amplify Skill (`aws-amplify`):** `v3` installed (`C:\Users\CECH0424\.agents\skills\aws-amplify`)
 
 ### Evidence Log
 | Date | Milestone | Command / Action | Artifact / Notes |
 |---|---|---|---|
-| 2026-12-15 | Repository initialized | `git init -b main` + `README.md`, `LICENSE`, `.gitignore` | `karthik-valliappan/OpenFamily` |
-| — | AWS CLI upgrade & `tecfaro` verify | `aws --version` & `aws sts get-caller-identity --profile tecfaro` | *(Pending)* |
-| — | Agent Toolkit + Amplify skill install | `aws agent-toolkit add-skill --skill-name aws-amplify` | *(Pending screenshot + log)* |
+| 2026-12-15 | Repository initialized | `git init -b main` + `README.md`, `LICENSE`, `.gitignore` | `karthik-valliappan/OpenFamily` (`7bdc6c1`) |
+| 2026-12-15 | AWS CLI upgrade & `tecfaro` verify | `aws --version` & `aws sts get-caller-identity --profile tecfaro` | `aws-cli/2.44.0`, Account `632752100301` |
+| 2026-12-15 | Agent Toolkit + Amplify skill install | `aws agent-toolkit add-skill --skill-name aws-amplify` | `aws-amplify (v3)` verified; log saved in `docs/proof-private/agent-toolkit-install.txt` |
 | — | Amplify Gen 3 app creation & deploy | `aws amplifygen3 create` / `aws amplifygen3 deploy` (`us-west-2`) | *(Pending)* |
 
 ---
