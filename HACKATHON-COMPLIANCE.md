@@ -34,6 +34,7 @@
 | 2026-12-15 | Phase 2–3 local validation | `npm run lint`, `npm run build`, `aws amplifygen3 local run`, `local db lint --level error`, `npm run test:rls` (Phase 1 + Phase 2/3 scripts) | Lint/build passed; local migration applied cleanly; DB lint error-level clean; both local RLS suites passed; local stack stopped after tests |
 | 2026-12-15 | Phase 2–3 preview deploy & verification | `aws amplifygen3 deploy -e preview --profile tecfaro --region us-west-2`; `aws amplifygen3 db lint -e preview --level error`; `npm run test:rls` against preview backend | Deployment `4fptx4qlzc` succeeded; migration `20261215123536_create_phase2_finances_and_phase3_insurance` applied; `preview` URL and backend `/health` returned 200; deployed Phase 1 + Phase 2/3 RLS tests passed; test users deleted |
 | 2026-12-15 | Production deploy for testing | `aws amplifygen3 deploy -e production --profile tecfaro --region us-west-2`; `aws amplifygen3 db lint -e production --level error` | Deployment `ow0ssa53eo` succeeded; all 3 migrations applied; `https://openfamily.amplify.app` and backend `/health` returned 200; production DB lint error-level clean |
+| 2026-12-15 | Core modules (Our Journey, Calendar, Tasks, Space) deploy & RLS test | `aws amplifygen3 deploy` (`preview`: `58z0sncdoa`, `production`: `wrqjwjwsyr`); `node scripts/test-modules-rls.mjs` | Migration `20261215132339_add_core_family_modules_without_ai` applied on both `preview` and `production`; `https://openfamily.amplify.app` returned 200; all module RLS tests passed and test users deleted |
 
 ---
 
