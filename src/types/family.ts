@@ -54,12 +54,25 @@ export interface CreatedInvitation {
   token: string
 }
 
-export type Visibility = 'SHARED' | 'PRIVATE'
+export type Visibility = 'SHARED' | 'PRIVATE' | 'SELECTED_MEMBERS'
+
+export interface FamilyAlbum {
+  id: string
+  family_id: string
+  created_by: string
+  title: string
+  description: string
+  cover_date: string | null
+  visibility: Visibility
+  visible_to_user_ids: string[]
+  created_at: string
+}
 
 export interface FamilyMemory {
   id: string
   family_id: string
   created_by: string
+  album_id: string | null
   title: string
   category:
     | 'Milestone'
@@ -71,6 +84,43 @@ export interface FamilyMemory {
   location: string
   story: string
   visibility: Visibility
+  visible_to_user_ids: string[]
+  created_at: string
+}
+
+export interface FamilyDocument {
+  id: string
+  family_id: string
+  created_by: string
+  title: string
+  category:
+    | 'Identity'
+    | 'Insurance'
+    | 'Financial'
+    | 'Medical'
+    | 'Home'
+    | 'Memory Photo'
+    | 'Other'
+  doc_date: string | null
+  file_name: string
+  mime_type: string
+  file_size_bytes: number
+  storage_key: string
+  notes: string
+  visibility: Visibility
+  visible_to_user_ids: string[]
+  created_at: string
+}
+
+export interface FamilyNotification {
+  id: string
+  family_id: string
+  recipient_user_id: string
+  created_by: string
+  title: string
+  body: string
+  category: 'Update' | 'Renewal' | 'Milestone' | 'Event' | 'Invite'
+  is_read: boolean
   created_at: string
 }
 

@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react'
-import { BookHeart, Lock, MapPin, Plus, Search, Trash2, Users } from 'lucide-react'
+import { BookHeart, FolderPlus, Lock, MapPin, Plus, Search, Trash2, Users } from 'lucide-react'
 import { getBackend } from '../../lib/backend'
-import type { FamilyMemory, Visibility } from '../../types/family'
+import type { FamilyAlbum, FamilyMemory, Visibility } from '../../types/family'
 
 interface JourneyPanelProps {
   familyId: string
@@ -27,10 +27,16 @@ export function JourneyPanel({
   onError,
 }: JourneyPanelProps) {
   const [memories, setMemories] = useState<FamilyMemory[]>([])
+  const [albums, setAlbums] = useState<FamilyAlbum[]>([])
+  const [selectedAlbumId, setSelectedAlbumId] = useState<string>('All')
   const [loading, setLoading] = useState(true)
   const [filterCat, setFilterCat] = useState<string>('All')
   const [query, setQuery] = useState('')
   const [showForm, setShowForm] = useState(false)
+  const [showAlbumForm, setShowAlbumForm] = useState(false)
+  const [albumTitle, setAlbumTitle] = useState('')
+  const [albumDesc, setAlbumDesc] = useState('')
+  const [memoryAlbumId, setMemoryAlbumId] = useState<string>('')
 
   const [title, setTitle] = useState('')
   const [category, setCategory] = useState<FamilyMemory['category']>('Milestone')
@@ -44,16 +50,23 @@ export function JourneyPanel({
 
   const loadMemories = useCallback(async () => {
     setLoading(true)
-    const { data, error } = await getBackend()
-      .from('family_memories')
-      .select('*')
-      .eq('family_id', familyId)
-      .order('event_date', { ascending: false })
-    if (error) {
-      onError(error.message)
-    } else {
-      setMemories((data ?? []) as FamilyMemory[])
-    }
+    const backend = getBackend()
+    const [memRes, albRes] = await Promise.all([
+      backend
+        .from('family_memories')
+        .select('*')
+        .eq('family_id', familyId)
+        .order('event_date', { ascending: false }),
+      backend
+        .from('family_albums')
+        .select('*')
+        .eq('family_id', familyId)
+        .order('created_at', { ascending: false }),
+    ])
+    if (memRes.error) onError(memRes.error.message)
+    else setMemories((memRes.data ?? []) as FamilyMemory[])
+    if (albRes.error) onError(albRes.error.message)
+    else setAlbums((albRes.data ?? []) as FamilyAlbum[])
     setLoading(false)
   }, [familyId, onError])
 
@@ -67,6 +80,7 @@ export function JourneyPanel({
     setSaving(true)
     const { error } = await getBackend().from('family_memories').insert({
       family_id: familyId,
+      album_id: memoryAlbumId || null,
       title: title.trim(),
       category,
       event_date: eventDate,
@@ -82,7 +96,27 @@ export function JourneyPanel({
     setTitle('')
     setLocation('')
     setStory('')
+    setMemoryAlbumId('')
     setShowForm(false)
+    await loadMemories()
+  }
+
+  async function handleCreateAlbum(e: FormEvent) {
+    e.preventDefault()
+    if (!albumTitle.trim()) return
+    const { error } = await getBackend().from('family_albums').insert({
+      family_id: familyId,
+      title: albumTitle.trim(),
+      description: albumDesc.trim(),
+      visibility: 'SHARED',
+    })
+    if (error) {
+      onError(error.message)
+      return
+    }
+    setAlbumTitle('')
+    setAlbumDesc('')
+    setShowAlbumForm(false)
     await loadMemories()
   }
 
@@ -100,13 +134,14 @@ export function JourneyPanel({
 
   const filtered = memories.filter((m) => {
     const catOk = filterCat === 'All' || m.category === filterCat
+    const albOk = selectedAlbumId === 'All' || m.album_id === selectedAlbumId
     const q = query.trim().toLowerCase()
     const qOk =
       !q ||
       m.title.toLowerCase().includes(q) ||
       m.story.toLowerCase().includes(q) ||
       m.location.toLowerCase().includes(q)
-    return catOk && qOk
+    return catOk && albOk && qOk
   })
 
   return (
@@ -125,16 +160,55 @@ export function JourneyPanel({
           </div>
         </div>
         {canWrite && (
-          <button
-            type="button"
-            onClick={() => setShowForm((v) => !v)}
-            className="inline-flex items-center gap-1.5 rounded-xl bg-amber-700 px-4 py-2 text-xs font-semibold text-white hover:bg-amber-800"
-          >
-            <Plus className="h-4 w-4" />
-            {showForm ? 'Close' : 'Add Memory'}
-          </button>
+          <div className="flex flex-wrap gap-2">
+            <button
+              type="button"
+              onClick={() => setShowAlbumForm((v) => !v)}
+              className="inline-flex items-center gap-1.5 rounded-xl border border-amber-300 bg-white px-3.5 py-2 text-xs font-semibold text-amber-900 hover:bg-amber-100"
+            >
+              <FolderPlus className="h-4 w-4" />
+              New Album
+            </button>
+            <button
+              type="button"
+              onClick={() => setShowForm((v) => !v)}
+              className="inline-flex items-center gap-1.5 rounded-xl bg-amber-700 px-4 py-2 text-xs font-semibold text-white hover:bg-amber-800"
+            >
+              <Plus className="h-4 w-4" />
+              {showForm ? 'Close' : 'Add Memory'}
+            </button>
+          </div>
         )}
       </div>
+
+      {showAlbumForm && canWrite && (
+        <form
+          onSubmit={handleCreateAlbum}
+          className="flex flex-wrap items-center gap-3 rounded-2xl border border-stone-200 bg-white p-4"
+        >
+          <input
+            type="text"
+            required
+            value={albumTitle}
+            onChange={(e) => setAlbumTitle(e.target.value)}
+            placeholder="Album name (e.g. Summer 2026)"
+            className="min-w-[200px] flex-1 rounded-lg border border-stone-300 px-3 py-2 text-xs"
+          />
+          <input
+            type="text"
+            value={albumDesc}
+            onChange={(e) => setAlbumDesc(e.target.value)}
+            placeholder="Description (optional)"
+            className="min-w-[200px] flex-1 rounded-lg border border-stone-300 px-3 py-2 text-xs"
+          />
+          <button
+            type="submit"
+            className="rounded-lg bg-stone-900 px-4 py-2 text-xs font-semibold text-white"
+          >
+            Create Album
+          </button>
+        </form>
+      )}
 
       {showForm && canWrite && (
         <form
@@ -214,14 +288,30 @@ export function JourneyPanel({
           </div>
 
           <div className="flex flex-wrap items-center justify-between gap-3">
-            <select
-              value={visibility}
-              onChange={(e) => setVisibility(e.target.value as Visibility)}
-              className="rounded-lg border border-stone-300 px-3 py-2 text-xs font-medium"
-            >
-              <option value="SHARED">Shared with family</option>
-              <option value="PRIVATE">Private (only me)</option>
-            </select>
+            <div className="flex flex-wrap gap-2">
+              <select
+                value={visibility}
+                onChange={(e) => setVisibility(e.target.value as Visibility)}
+                className="rounded-lg border border-stone-300 px-3 py-2 text-xs font-medium"
+              >
+                <option value="SHARED">Shared with family</option>
+                <option value="PRIVATE">Private (only me)</option>
+              </select>
+              {albums.length > 0 && (
+                <select
+                  value={memoryAlbumId}
+                  onChange={(e) => setMemoryAlbumId(e.target.value)}
+                  className="rounded-lg border border-stone-300 px-3 py-2 text-xs font-medium"
+                >
+                  <option value="">No album</option>
+                  {albums.map((a) => (
+                    <option key={a.id} value={a.id}>
+                      Album: {a.title}
+                    </option>
+                  ))}
+                </select>
+              )}
+            </div>
 
             <button
               type="submit"
@@ -251,15 +341,32 @@ export function JourneyPanel({
             </button>
           ))}
         </div>
-        <div className="relative">
-          <Search className="pointer-events-none absolute left-3 top-2.5 h-3.5 w-3.5 text-stone-400" />
-          <input
-            type="text"
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            placeholder="Search memories..."
-            className="rounded-lg border border-stone-300 bg-white py-1.5 pl-8 pr-3 text-xs"
-          />
+        <div className="flex flex-wrap gap-2">
+          {albums.length > 0 && (
+            <select
+              aria-label="Filter by album"
+              value={selectedAlbumId}
+              onChange={(e) => setSelectedAlbumId(e.target.value)}
+              className="rounded-lg border border-stone-300 bg-white px-2.5 py-1.5 text-xs"
+            >
+              <option value="All">All Albums</option>
+              {albums.map((a) => (
+                <option key={a.id} value={a.id}>
+                  {a.title}
+                </option>
+              ))}
+            </select>
+          )}
+          <div className="relative">
+            <Search className="pointer-events-none absolute left-3 top-2.5 h-3.5 w-3.5 text-stone-400" />
+            <input
+              type="text"
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              placeholder="Search memories..."
+              className="rounded-lg border border-stone-300 bg-white py-1.5 pl-8 pr-3 text-xs"
+            />
+          </div>
         </div>
       </div>
 

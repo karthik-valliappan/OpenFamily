@@ -130,6 +130,44 @@ async function run() {
     .single()
   assert.ifError(nIns.error)
 
+  // Admin creates a PRIVATE vault document and a SHARED album
+  const privDoc = await admin
+    .from('family_documents')
+    .insert({
+      family_id: familyId,
+      title: 'Private Passport',
+      category: 'Identity',
+      visibility: 'PRIVATE',
+    })
+    .select()
+    .single()
+  assert.ifError(privDoc.error)
+
+  const vDoc = await viewer
+    .from('family_documents')
+    .select('*')
+    .eq('family_id', familyId)
+  assert.ifError(vDoc.error)
+  assert.equal(vDoc.data.length, 0, 'Viewer must not see PRIVATE vault document')
+
+  const albIns = await admin
+    .from('family_albums')
+    .insert({
+      family_id: familyId,
+      title: 'Family Trips',
+      visibility: 'SHARED',
+    })
+    .select()
+    .single()
+  assert.ifError(albIns.error)
+
+  const outAlb = await outsider
+    .from('family_albums')
+    .select('*')
+    .eq('family_id', familyId)
+  assert.ifError(outAlb.error)
+  assert.equal(outAlb.data.length, 0, 'Outsider must see 0 albums')
+
   // Cleanup family (cascades memories, events, tasks, notes)
   await admin.from('families').delete().eq('id', familyId)
   console.log('ALL CORE MODULES RLS TESTS PASSED.')

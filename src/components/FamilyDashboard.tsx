@@ -20,6 +20,7 @@ import { getBackend } from '../lib/backend'
 import { FinancesView } from './finances/FinancesView'
 import { CalendarTasksPanel } from './modules/CalendarTasksPanel'
 import { JourneyPanel } from './modules/JourneyPanel'
+import { VaultPanel } from './modules/VaultPanel'
 import type {
   CreatedInvitation,
   Family,
@@ -43,8 +44,7 @@ interface FamilyDashboardProps {
 }
 
 const COMING_SOON_MODULES = [
-  { name: 'Our Vault (Private S3 Photo/Doc Uploads)', phase: 'Next', icon: FolderLock },
-  { name: 'OpenFamily AI (Bedrock)', phase: 'AI Phase', icon: Sparkles },
+  { name: 'OpenFamily AI (Bedrock)', phase: 'AI Phase (Excluded for now)', icon: Sparkles },
 ]
 
 export function FamilyDashboard({
@@ -54,7 +54,7 @@ export function FamilyDashboard({
   onSignedOut,
 }: FamilyDashboardProps) {
   const [tab, setTab] = useState<
-    'home' | 'journey' | 'finances' | 'calendar' | 'settings'
+    'home' | 'journey' | 'finances' | 'calendar' | 'vault' | 'settings'
   >('home')
   const [loading, setLoading] = useState(true)
   const [statusMessage, setStatusMessage] = useState<string | null>(null)
@@ -470,6 +470,19 @@ export function FamilyDashboard({
 
             <button
               type="button"
+              onClick={() => setTab('vault')}
+              className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-medium ${
+                tab === 'vault'
+                  ? 'bg-stone-900 text-white'
+                  : 'text-stone-700 hover:bg-stone-100'
+              }`}
+            >
+              <FolderLock className="h-3.5 w-3.5" />
+              Our Vault
+            </button>
+
+            <button
+              type="button"
               onClick={() => setTab('settings')}
               className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-medium ${
                 tab === 'settings'
@@ -600,6 +613,15 @@ export function FamilyDashboard({
             isAdmin={isAdmin}
             onError={setErrorMessage}
           />
+        ) : tab === 'vault' ? (
+          <VaultPanel
+            key={selectedFamily.id}
+            familyId={selectedFamily.id}
+            userId={user.id}
+            canWrite={canWriteFinance}
+            isAdmin={isAdmin}
+            onError={setErrorMessage}
+          />
         ) : tab === 'finances' ? (
           <FinancesView
             key={selectedFamily.id}
@@ -650,7 +672,7 @@ export function FamilyDashboard({
                   next.
                 </p>
 
-                <div className="mt-4 grid gap-3 sm:grid-cols-3">
+                <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
                   <button
                     type="button"
                     onClick={() => setTab('journey')}
@@ -661,7 +683,7 @@ export function FamilyDashboard({
                       Our Journey
                     </p>
                     <p className="mt-0.5 text-xs text-stone-600">
-                      Milestones &amp; family stories
+                      Milestones &amp; albums
                     </p>
                   </button>
 
@@ -690,6 +712,20 @@ export function FamilyDashboard({
                     </p>
                     <p className="mt-0.5 text-xs text-stone-600">
                       Events, groceries &amp; notes
+                    </p>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => setTab('vault')}
+                    className="rounded-xl border border-stone-200 bg-stone-50/70 p-4 text-left transition hover:bg-stone-100"
+                  >
+                    <FolderLock className="h-5 w-5 text-amber-700" />
+                    <p className="mt-2 text-sm font-semibold text-stone-900">
+                      Our Vault
+                    </p>
+                    <p className="mt-0.5 text-xs text-stone-600">
+                      Private document registry
                     </p>
                   </button>
                 </div>
