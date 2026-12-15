@@ -4,7 +4,7 @@
 
 OpenFamily is an AI-powered shared digital home for couples and families. It brings family organization, financial awareness, protection planning, communication, and memories into one secure, collaborative experience.
 
-> **Build status:** Phase 1–3 implemented and deployed to Amplify preview (`us-west-2`)
+> **Build status:** Phase 1–3 implemented and deployed to AWS Amplify (`us-west-2`)
 > **AWS account:** Existing account  
 > **AWS application region:** `us-west-2` (US West – Oregon)  
 > **Hosting and backend:** AWS Amplify  

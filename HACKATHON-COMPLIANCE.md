@@ -9,7 +9,8 @@
 ---
 
 ## 1. Submission Links
-- **Live Application URL (Preview):** https://preview-slnx--openfamily.amplify.app
+- **Live Application URL:** https://openfamily.amplify.app
+- **Preview URL:** https://preview-slnx--openfamily.amplify.app
 - **Public GitHub Repository:** https://github.com/karthik-valliappan/OpenFamily
 - **Demo Video (< 3:00, starts with `#AWSAmplifyCompetition`):** *(Pending)*
 - **AWS Builder Center Article (500+ words, `#personal-expression`):** *(Pending)*
@@ -32,6 +33,7 @@
 | 2026-12-15 | Amplify Gen 3 app creation & deploy | `aws amplifygen3 create` / `aws amplifygen3 deploy` (`us-west-2`) | `openfamily` (`preview`: `https://preview-slnx--openfamily.amplify.app`, deployment `2fqrua1mgh`, migration `20261215115807_create_phase1_family_core` applied) |
 | 2026-12-15 | Phase 2–3 local validation | `npm run lint`, `npm run build`, `aws amplifygen3 local run`, `local db lint --level error`, `npm run test:rls` (Phase 1 + Phase 2/3 scripts) | Lint/build passed; local migration applied cleanly; DB lint error-level clean; both local RLS suites passed; local stack stopped after tests |
 | 2026-12-15 | Phase 2–3 preview deploy & verification | `aws amplifygen3 deploy -e preview --profile tecfaro --region us-west-2`; `aws amplifygen3 db lint -e preview --level error`; `npm run test:rls` against preview backend | Deployment `4fptx4qlzc` succeeded; migration `20261215123536_create_phase2_finances_and_phase3_insurance` applied; `preview` URL and backend `/health` returned 200; deployed Phase 1 + Phase 2/3 RLS tests passed; test users deleted |
+| 2026-12-15 | Production deploy for testing | `aws amplifygen3 deploy -e production --profile tecfaro --region us-west-2`; `aws amplifygen3 db lint -e production --level error` | Deployment `ow0ssa53eo` succeeded; all 3 migrations applied; `https://openfamily.amplify.app` and backend `/health` returned 200; production DB lint error-level clean |
 
 ---
 
