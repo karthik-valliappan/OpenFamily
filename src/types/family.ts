@@ -53,3 +53,106 @@ export interface CreatedInvitation {
   expires_at: string
   token: string
 }
+
+export type Visibility = 'SHARED' | 'PRIVATE'
+
+export interface FamilyMemory {
+  id: string
+  family_id: string
+  created_by: string
+  title: string
+  category:
+    | 'Milestone'
+    | 'Family Story'
+    | 'Adventure'
+    | 'Celebration'
+    | 'Tradition'
+  event_date: string
+  location: string
+  story: string
+  visibility: Visibility
+  created_at: string
+}
+
+export interface FamilyExpense {
+  id: string
+  family_id: string
+  created_by: string
+  title: string
+  category:
+    | 'Groceries'
+    | 'Housing'
+    | 'Utilities'
+    | 'Healthcare'
+    | 'Travel'
+    | 'Education'
+    | 'Other'
+  amount_cents: number
+  currency: string
+  paid_by_name: string
+  expense_date: string
+  visibility: Visibility
+  notes: string
+  created_at: string
+}
+
+export interface InsurancePolicy {
+  id: string
+  family_id: string
+  created_by: string
+  policy_name: string
+  insurer: string
+  policy_type: 'term_life' | 'health' | 'vehicle' | 'home' | 'other'
+  policy_number_masked: string
+  policyholder_name: string
+  covered_members: string
+  nominee_name: string
+  sum_insured_cents: number
+  annual_premium_cents: number
+  renewal_date: string | null
+  status: 'active' | 'pending_renewal' | 'expired'
+  visibility: Visibility
+  notes: string
+  created_at: string
+}
+
+export interface FamilyEvent {
+  id: string
+  family_id: string
+  created_by: string
+  title: string
+  category:
+    | 'Birthday'
+    | 'Anniversary'
+    | 'Appointment'
+    | 'Holiday'
+    | 'Family Event'
+  event_date: string
+  event_time: string
+  location: string
+  notes: string
+  visibility: Visibility
+  created_at: string
+}
+
+export interface FamilyTask {
+  id: string
+  family_id: string
+  created_by: string
+  title: string
+  list_type: 'task' | 'grocery'
+  assignee_name: string
+  due_date: string | null
+  is_completed: boolean
+  created_at: string
+}
+
+export interface FamilyNote {
+  id: string
+  family_id: string
+  created_by: string
+  title: string
+  body: string
+  visibility: Visibility
+  created_at: string
+}

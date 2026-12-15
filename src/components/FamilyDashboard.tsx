@@ -3,7 +3,6 @@ import {
   BookHeart,
   Calendar,
   Check,
-  CheckSquare,
   Copy,
   FolderLock,
   Home,
@@ -19,6 +18,8 @@ import {
 } from 'lucide-react'
 import { getBackend } from '../lib/backend'
 import { FinancesView } from './finances/FinancesView'
+import { CalendarTasksPanel } from './modules/CalendarTasksPanel'
+import { JourneyPanel } from './modules/JourneyPanel'
 import type {
   CreatedInvitation,
   Family,
@@ -42,11 +43,8 @@ interface FamilyDashboardProps {
 }
 
 const COMING_SOON_MODULES = [
-  { name: 'Our Journey', phase: 'Phase 5', icon: BookHeart },
-  { name: 'Our Calendar', phase: 'Phase 4', icon: Calendar },
-  { name: 'Our Vault (Private S3)', phase: 'Phase 5', icon: FolderLock },
-  { name: 'Home Tasks & Our Space', phase: 'Phase 6', icon: CheckSquare },
-  { name: 'OpenFamily AI (Bedrock)', phase: 'Phase 7', icon: Sparkles },
+  { name: 'Our Vault (Private S3 Photo/Doc Uploads)', phase: 'Next', icon: FolderLock },
+  { name: 'OpenFamily AI (Bedrock)', phase: 'AI Phase', icon: Sparkles },
 ]
 
 export function FamilyDashboard({
@@ -55,7 +53,9 @@ export function FamilyDashboard({
   onClearInviteToken,
   onSignedOut,
 }: FamilyDashboardProps) {
-  const [tab, setTab] = useState<'home' | 'finances' | 'settings'>('home')
+  const [tab, setTab] = useState<
+    'home' | 'journey' | 'finances' | 'calendar' | 'settings'
+  >('home')
   const [loading, setLoading] = useState(true)
   const [statusMessage, setStatusMessage] = useState<string | null>(null)
   const [errorMessage, setErrorMessage] = useState<string | null>(null)
@@ -431,6 +431,19 @@ export function FamilyDashboard({
 
             <button
               type="button"
+              onClick={() => setTab('journey')}
+              className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-medium ${
+                tab === 'journey'
+                  ? 'bg-amber-700 text-white'
+                  : 'text-stone-700 hover:bg-stone-100'
+              }`}
+            >
+              <BookHeart className="h-3.5 w-3.5" />
+              Our Journey
+            </button>
+
+            <button
+              type="button"
               onClick={() => setTab('finances')}
               className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-medium ${
                 tab === 'finances'
@@ -440,6 +453,19 @@ export function FamilyDashboard({
             >
               <Wallet className="h-3.5 w-3.5" />
               Finances &amp; Insurance
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setTab('calendar')}
+              className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-medium ${
+                tab === 'calendar'
+                  ? 'bg-stone-900 text-white'
+                  : 'text-stone-700 hover:bg-stone-100'
+              }`}
+            >
+              <Calendar className="h-3.5 w-3.5" />
+              Calendar &amp; Tasks
             </button>
 
             <button
@@ -556,6 +582,24 @@ export function FamilyDashboard({
               </button>
             </form>
           </section>
+        ) : tab === 'journey' ? (
+          <JourneyPanel
+            key={selectedFamily.id}
+            familyId={selectedFamily.id}
+            userId={user.id}
+            canWrite={canWriteFinance}
+            isAdmin={isAdmin}
+            onError={setErrorMessage}
+          />
+        ) : tab === 'calendar' ? (
+          <CalendarTasksPanel
+            key={selectedFamily.id}
+            familyId={selectedFamily.id}
+            userId={user.id}
+            canWrite={canWriteFinance}
+            isAdmin={isAdmin}
+            onError={setErrorMessage}
+          />
         ) : tab === 'finances' ? (
           <FinancesView
             key={selectedFamily.id}
@@ -601,34 +645,54 @@ export function FamilyDashboard({
                   Family Modules
                 </h2>
                 <p className="mt-1 text-xs text-stone-500">
-                  Our Finances &amp; Insurance is live with expenses, budgets,
-                  savings goals, recurring bills, and private-by-default
-                  insurance policies. Remaining modules are coming soon.
+                  Our Journey, Finances &amp; Insurance, Calendar, Tasks, and
+                  Our Space are live. Vault storage and AI assistant are coming
+                  next.
                 </p>
 
-                <button
-                  type="button"
-                  onClick={() => setTab('finances')}
-                  className="mt-4 flex w-full flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-300 bg-amber-50/70 p-4 text-left transition hover:bg-amber-100/70"
-                >
-                  <div className="flex items-center gap-3">
-                    <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-amber-700 text-white">
-                      <Wallet className="h-4 w-4" />
-                    </div>
-                    <div>
-                      <p className="text-sm font-semibold text-stone-900">
-                        Our Finances &amp; Insurance
-                      </p>
-                      <p className="text-xs text-stone-600">
-                        Track spending, budgets, savings, bills, and insurance
-                        policies.
-                      </p>
-                    </div>
-                  </div>
-                  <span className="rounded-full bg-amber-700 px-2.5 py-0.5 text-[11px] font-medium text-white">
-                    Phase 2–3 Live · Open
-                  </span>
-                </button>
+                <div className="mt-4 grid gap-3 sm:grid-cols-3">
+                  <button
+                    type="button"
+                    onClick={() => setTab('journey')}
+                    className="rounded-xl border border-amber-300 bg-amber-50/70 p-4 text-left transition hover:bg-amber-100/70"
+                  >
+                    <BookHeart className="h-5 w-5 text-amber-700" />
+                    <p className="mt-2 text-sm font-semibold text-stone-900">
+                      Our Journey
+                    </p>
+                    <p className="mt-0.5 text-xs text-stone-600">
+                      Milestones &amp; family stories
+                    </p>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => setTab('finances')}
+                    className="rounded-xl border border-stone-200 bg-stone-50/70 p-4 text-left transition hover:bg-stone-100"
+                  >
+                    <Wallet className="h-5 w-5 text-amber-700" />
+                    <p className="mt-2 text-sm font-semibold text-stone-900">
+                      Finances &amp; Insurance
+                    </p>
+                    <p className="mt-0.5 text-xs text-stone-600">
+                      Budgets, bills &amp; policies
+                    </p>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => setTab('calendar')}
+                    className="rounded-xl border border-stone-200 bg-stone-50/70 p-4 text-left transition hover:bg-stone-100"
+                  >
+                    <Calendar className="h-5 w-5 text-amber-700" />
+                    <p className="mt-2 text-sm font-semibold text-stone-900">
+                      Calendar, Tasks &amp; Space
+                    </p>
+                    <p className="mt-0.5 text-xs text-stone-600">
+                      Events, groceries &amp; notes
+                    </p>
+                  </button>
+                </div>
 
                 <div className="mt-4 grid gap-3 sm:grid-cols-2">
                   {COMING_SOON_MODULES.map((mod) => {
