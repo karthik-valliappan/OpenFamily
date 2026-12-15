@@ -9,7 +9,7 @@
 ---
 
 ## 1. Submission Links
-- **Live Application URL:** *(Pending Amplify Gen 3 deployment in `us-west-2`)*
+- **Live Application URL (Preview):** https://preview-slnx--openfamily.amplify.app
 - **Public GitHub Repository:** https://github.com/karthik-valliappan/OpenFamily
 - **Demo Video (< 3:00, starts with `#AWSAmplifyCompetition`):** *(Pending)*
 - **AWS Builder Center Article (500+ words, `#personal-expression`):** *(Pending)*
@@ -29,7 +29,7 @@
 | 2026-12-15 | Repository initialized | `git init -b main` + `README.md`, `LICENSE`, `.gitignore` | `karthik-valliappan/OpenFamily` (`7bdc6c1`) |
 | 2026-12-15 | AWS CLI upgrade & `tecfaro` verify | `aws --version` & `aws sts get-caller-identity --profile tecfaro` | `aws-cli/2.44.0`, Account `632752100301` |
 | 2026-12-15 | Agent Toolkit + Amplify skill install | `aws agent-toolkit add-skill --skill-name aws-amplify` | `aws-amplify (v3)` verified; log saved in `docs/proof-private/agent-toolkit-install.txt` |
-| — | Amplify Gen 3 app creation & deploy | `aws amplifygen3 create` / `aws amplifygen3 deploy` (`us-west-2`) | *(Pending)* |
+| 2026-12-15 | Amplify Gen 3 app creation & deploy | `aws amplifygen3 create` / `aws amplifygen3 deploy` (`us-west-2`) | `openfamily` (`preview`: `https://preview-slnx--openfamily.amplify.app`, deployment `2fqrua1mgh`, migration `20261215115807_create_phase1_family_core` applied) |
 
 ---
 
