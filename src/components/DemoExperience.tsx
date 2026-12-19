@@ -6,6 +6,7 @@ import {
   CheckCheck,
   CheckCircle2,
   CheckSquare,
+  Download,
   Eye,
   FolderLock,
   Heart,
@@ -36,6 +37,32 @@ import {
   type DemoTask,
 } from '../data/demoFamily'
 import { parseSmartCapture, type CaptureDraft } from '../lib/smartCapture'
+import { TimeCapsuleSection, type TimeCapsule } from './modules/TimeCapsuleSection'
+
+const INITIAL_CAPSULES: TimeCapsule[] = [
+  {
+    id: 'cap-ready',
+    title: 'Our First Winter in Portland',
+    recipient: 'Future Us',
+    author: 'Elena & Marcus',
+    unlockDate: '2026-12-01',
+    message:
+      'If you’re reading this a year later, remember how loud the rain sounded on the skylight the night we assembled the bookshelf by candlelight. We had almost no furniture and more laughter than we could fit in the room.',
+    opened: false,
+    sealEmoji: '✨',
+  },
+  {
+    id: 'cap-future',
+    title: 'For Nora’s Next Big Chapter',
+    recipient: 'Nora Rivera',
+    author: 'Elena Rivera',
+    unlockDate: '2027-10-14',
+    message:
+      'We kept all your Sunday recipes and favorite garden photos safe right here so you never forget how much joy you bring to this table.',
+    opened: false,
+    sealEmoji: '💌',
+  },
+]
 
 interface DemoExperienceProps {
   onBack: () => void
@@ -981,6 +1008,11 @@ export function DemoExperience({ onBack, onSignIn }: DemoExperienceProps) {
                 )
               })}
             </div>
+
+            <TimeCapsuleSection
+              canWrite={canWrite}
+              initialCapsules={INITIAL_CAPSULES}
+            />
           </div>
         )}
 
@@ -1026,6 +1058,40 @@ export function DemoExperience({ onBack, onSignIn }: DemoExperienceProps) {
                 </p>
               </div>
             </div>
+
+            {/* Partner Contribution Split */}
+            {(() => {
+              const byPayer = new Map<string, number>()
+              for (const e of visibleExpenses) {
+                byPayer.set(e.paidBy, (byPayer.get(e.paidBy) ?? 0) + e.amount)
+              }
+              const entries = Array.from(byPayer.entries()).sort((a, b) => b[1] - a[1])
+              const equalShare = entries.length > 0 ? totalSpent / entries.length : 0
+              return (
+                <div className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-stone-200 bg-white px-5 py-4 text-xs">
+                  <div>
+                    <p className="font-bold text-stone-900">Who Paid What (December Split)</p>
+                    <p className="text-[11px] text-stone-500">
+                      Equal share benchmark: {usd.format(equalShare)} each across {entries.length} contributor{entries.length === 1 ? '' : 's'}
+                    </p>
+                  </div>
+                  <div className="flex flex-wrap gap-3">
+                    {entries.map(([payer, amt]) => {
+                      const diff = amt - equalShare
+                      return (
+                        <div key={payer} className="rounded-xl border border-stone-200 bg-stone-50 px-3.5 py-2">
+                          <span className="font-semibold text-stone-900">{payer}:</span>{' '}
+                          <span className="font-bold">{usd.format(amt)}</span>{' '}
+                          <span className={diff >= 0 ? 'text-emerald-700' : 'text-amber-800'}>
+                            ({diff >= 0 ? '+' : ''}{usd.format(diff)})
+                          </span>
+                        </div>
+                      )
+                    })}
+                  </div>
+                </div>
+              )
+            })()}
 
             <div className="grid gap-6 lg:grid-cols-2">
               {/* Spending Breakdown Chart */}
@@ -1387,6 +1453,37 @@ export function DemoExperience({ onBack, onSignIn }: DemoExperienceProps) {
                     {cat}
                   </button>
                 ))}
+                <button
+                  type="button"
+                  onClick={() => {
+                    const payload = JSON.stringify(
+                      {
+                        exportedAt: new Date().toISOString(),
+                        family: DEMO_FAMILY.name,
+                        roleView,
+                        memories: visibleMilestones,
+                        expenses: visibleExpenses,
+                        policies: visiblePolicies,
+                        events: visibleEvents,
+                        tasks,
+                        documents: visibleDocuments,
+                      },
+                      null,
+                      2,
+                    )
+                    const blob = new Blob([payload], { type: 'application/json' })
+                    const url = URL.createObjectURL(blob)
+                    const a = document.createElement('a')
+                    a.href = url
+                    a.download = 'openfamily-backup.json'
+                    a.click()
+                    URL.revokeObjectURL(url)
+                  }}
+                  className="no-print inline-flex items-center gap-1.5 rounded-full border border-emerald-300 bg-emerald-50 px-3 py-1 text-xs font-semibold text-emerald-900 hover:bg-emerald-100"
+                >
+                  <Download className="h-3.5 w-3.5" />
+                  Export JSON
+                </button>
               </div>
             </div>
 
