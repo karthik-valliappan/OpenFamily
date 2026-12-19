@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react'
-import { BookHeart, FolderPlus, Lock, MapPin, Plus, Search, Trash2, Users } from 'lucide-react'
+import { BookHeart, FolderPlus, Lock, MapPin, Plus, Printer, Search, Trash2, Users } from 'lucide-react'
 import { getBackend } from '../../lib/backend'
 import type { FamilyAlbum, FamilyMemory, Visibility } from '../../types/family'
 
@@ -146,39 +146,53 @@ export function JourneyPanel({
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-amber-200 bg-amber-50/60 p-6">
+      <div className="flex flex-wrap items-center justify-between gap-4 rounded-3xl border border-amber-200 bg-gradient-to-r from-amber-50 via-white to-amber-50/50 p-6">
         <div className="flex items-start gap-3">
-          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-amber-700 text-white">
+          <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-amber-700 text-white shadow-xs">
             <BookHeart className="h-5 w-5" />
           </div>
           <div>
-            <h1 className="text-xl font-bold text-stone-900">Our Journey</h1>
+            <h1 className="font-display text-2xl font-semibold text-[#1C2520]">
+              Our Journey
+            </h1>
             <p className="text-xs text-stone-600">
-              Preserve your family’s milestones, stories, and traditions in one
-              shared timeline.
+              {memories.length} memories · {albums.length} albums · Preserve your
+              family’s milestones, stories, and traditions.
             </p>
           </div>
         </div>
-        {canWrite && (
-          <div className="flex flex-wrap gap-2">
+        <div className="no-print flex flex-wrap gap-2">
+          {memories.length > 0 && (
             <button
               type="button"
-              onClick={() => setShowAlbumForm((v) => !v)}
-              className="inline-flex items-center gap-1.5 rounded-xl border border-amber-300 bg-white px-3.5 py-2 text-xs font-semibold text-amber-900 hover:bg-amber-100"
+              onClick={() => window.print()}
+              className="inline-flex items-center gap-1.5 rounded-xl border border-stone-300 bg-white px-3.5 py-2 text-xs font-semibold text-stone-800 hover:bg-stone-100"
             >
-              <FolderPlus className="h-4 w-4" />
-              New Album
+              <Printer className="h-4 w-4" />
+              Print Keepsake
             </button>
-            <button
-              type="button"
-              onClick={() => setShowForm((v) => !v)}
-              className="inline-flex items-center gap-1.5 rounded-xl bg-amber-700 px-4 py-2 text-xs font-semibold text-white hover:bg-amber-800"
-            >
-              <Plus className="h-4 w-4" />
-              {showForm ? 'Close' : 'Add Memory'}
-            </button>
-          </div>
-        )}
+          )}
+          {canWrite && (
+            <>
+              <button
+                type="button"
+                onClick={() => setShowAlbumForm((v) => !v)}
+                className="inline-flex items-center gap-1.5 rounded-xl border border-amber-300 bg-white px-3.5 py-2 text-xs font-semibold text-amber-900 hover:bg-amber-100"
+              >
+                <FolderPlus className="h-4 w-4" />
+                New Album
+              </button>
+              <button
+                type="button"
+                onClick={() => setShowForm((v) => !v)}
+                className="inline-flex items-center gap-1.5 rounded-xl bg-amber-700 px-4 py-2 text-xs font-semibold text-white hover:bg-amber-800"
+              >
+                <Plus className="h-4 w-4" />
+                {showForm ? 'Close' : 'Add Memory'}
+              </button>
+            </>
+          )}
+        </div>
       </div>
 
       {showAlbumForm && canWrite && (
@@ -379,16 +393,20 @@ export function JourneyPanel({
           No memories match yet. {canWrite ? 'Add your first family milestone above!' : ''}
         </div>
       ) : (
-        <div className="space-y-4">
+        <div className="relative space-y-4 pl-6 before:absolute before:bottom-4 before:left-[11px] before:top-4 before:w-0.5 before:bg-amber-200">
           {filtered.map((m) => (
             <article
               key={m.id}
-              className="rounded-2xl border border-stone-200 bg-white p-6"
+              className="relative rounded-2xl border border-stone-200 bg-white p-6 shadow-xs transition hover:border-amber-300"
             >
+              <span className="absolute -left-6 top-7 h-3.5 w-3.5 translate-x-[5px] rounded-full bg-amber-600 ring-4 ring-amber-100" />
               <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-stone-500">
                 <div className="flex items-center gap-2">
-                  <span className="font-semibold text-amber-800">
-                    {m.category} · {m.event_date}
+                  <span className="rounded-full bg-amber-100/80 px-2.5 py-0.5 font-semibold text-amber-950">
+                    {m.category}
+                  </span>
+                  <span className="font-medium text-stone-700">
+                    {m.event_date}
                   </span>
                   <span className="inline-flex items-center gap-1 rounded-full bg-stone-100 px-2 py-0.5 text-[11px] text-stone-600">
                     {m.visibility === 'PRIVATE' ? (
@@ -414,14 +432,14 @@ export function JourneyPanel({
                       type="button"
                       onClick={() => void handleDelete(m.id)}
                       aria-label={`Delete ${m.title}`}
-                      className="text-stone-400 hover:text-red-700"
+                      className="no-print text-stone-400 hover:text-red-700"
                     >
                       <Trash2 className="h-4 w-4" />
                     </button>
                   )}
                 </div>
               </div>
-              <h2 className="mt-2 text-lg font-semibold text-stone-900">
+              <h2 className="font-display mt-2.5 text-xl font-semibold text-[#1C2520]">
                 {m.title}
               </h2>
               <p className="mt-2 whitespace-pre-line text-sm leading-relaxed text-stone-600">

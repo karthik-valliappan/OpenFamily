@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react'
 import {
+  Bell,
   BookHeart,
   Calendar,
   Check,
@@ -26,6 +27,7 @@ import type {
   Family,
   FamilyInvitationRow,
   FamilyMemberRow,
+  FamilyNotification,
   FamilyRole,
   UserProfile,
 } from '../types/family'
@@ -71,6 +73,14 @@ export function FamilyDashboard({
     Record<string, UserProfile>
   >({})
   const [invitations, setInvitations] = useState<FamilyInvitationRow[]>([])
+  const [notifications, setNotifications] = useState<FamilyNotification[]>([])
+  const [showNotifs, setShowNotifs] = useState(false)
+  const [homeCounts, setHomeCounts] = useState({
+    memories: 0,
+    events: 0,
+    pendingTasks: 0,
+    documents: 0,
+  })
 
   const [newFamilyName, setNewFamilyName] = useState('')
   const [newFamilyTagline, setNewFamilyTagline] = useState('')
@@ -127,12 +137,45 @@ export function FamilyDashboard({
       setMemberProfiles({})
     }
 
-    const { data: invData } = await backend
-      .from('family_invitations')
-      .select('*')
-      .eq('family_id', familyId)
-      .order('created_at', { ascending: false })
-    setInvitations((invData ?? []) as FamilyInvitationRow[])
+    const [invRes, notifRes, memCountRes, evtCountRes, taskCountRes, docCountRes] =
+      await Promise.all([
+        backend
+          .from('family_invitations')
+          .select('*')
+          .eq('family_id', familyId)
+          .order('created_at', { ascending: false }),
+        backend
+          .from('family_notifications')
+          .select('*')
+          .eq('family_id', familyId)
+          .order('created_at', { ascending: false })
+          .limit(12),
+        backend
+          .from('family_memories')
+          .select('id')
+          .eq('family_id', familyId),
+        backend
+          .from('family_events')
+          .select('id')
+          .eq('family_id', familyId),
+        backend
+          .from('family_tasks')
+          .select('id')
+          .eq('family_id', familyId)
+          .eq('is_completed', false),
+        backend
+          .from('family_documents')
+          .select('id')
+          .eq('family_id', familyId),
+      ])
+    setInvitations((invRes.data ?? []) as FamilyInvitationRow[])
+    setNotifications((notifRes.data ?? []) as FamilyNotification[])
+    setHomeCounts({
+      memories: (memCountRes.data ?? []).length,
+      events: (evtCountRes.data ?? []).length,
+      pendingTasks: (taskCountRes.data ?? []).length,
+      documents: (docCountRes.data ?? []).length,
+    })
   }, [])
 
   const bootstrap = useCallback(async () => {
@@ -382,9 +425,25 @@ export function FamilyDashboard({
     setCopiedInvite(true)
   }
 
+  async function handleMarkNotificationRead(id: string) {
+    const { error } = await getBackend()
+      .from('family_notifications')
+      .update({ is_read: true })
+      .eq('id', id)
+    if (error) {
+      setErrorMessage(error.message)
+      return
+    }
+    setNotifications((prev) =>
+      prev.map((n) => (n.id === id ? { ...n, is_read: true } : n)),
+    )
+  }
+
+  const unreadCount = notifications.filter((n) => !n.is_read).length
+
   return (
-    <div className="min-h-screen bg-stone-50">
-      <header className="border-b border-stone-200 bg-white">
+    <div className="min-h-screen bg-[#FAF7F2]">
+      <header className="no-print sticky top-0 z-30 border-b border-stone-200/80 bg-white/95 backdrop-blur-md">
         <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-4 px-6 py-4">
           <div className="flex items-center gap-3">
             <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-amber-700 text-white">
@@ -493,6 +552,68 @@ export function FamilyDashboard({
               <Settings className="h-3.5 w-3.5" />
               Family &amp; Roles
             </button>
+
+            {selectedFamily && (
+              <div className="relative">
+                <button
+                  type="button"
+                  aria-label="Notifications"
+                  onClick={() => setShowNotifs((v) => !v)}
+                  className="relative inline-flex items-center justify-center rounded-lg border border-stone-200 bg-white p-1.5 text-stone-700 hover:bg-stone-100"
+                >
+                  <Bell className="h-4 w-4" />
+                  {unreadCount > 0 && (
+                    <span className="absolute -right-1 -top-1 flex h-4 min-w-[16px] items-center justify-center rounded-full bg-amber-700 px-1 text-[10px] font-bold text-white">
+                      {unreadCount}
+                    </span>
+                  )}
+                </button>
+                {showNotifs && (
+                  <div className="absolute right-0 top-10 z-40 w-72 rounded-2xl border border-stone-200 bg-white p-3 shadow-lg">
+                    <div className="flex items-center justify-between border-b border-stone-100 pb-2 text-xs font-semibold text-stone-900">
+                      <span>Family Notifications</span>
+                      <button
+                        type="button"
+                        onClick={() => setShowNotifs(false)}
+                        className="text-stone-400 hover:text-stone-700"
+                      >
+                        Close
+                      </button>
+                    </div>
+                    {notifications.length === 0 ? (
+                      <p className="py-4 text-center text-xs text-stone-500">
+                        All caught up — no notifications yet.
+                      </p>
+                    ) : (
+                      <ul className="mt-2 max-h-60 space-y-2 overflow-y-auto text-xs">
+                        {notifications.map((n) => (
+                          <li
+                            key={n.id}
+                            className={`rounded-xl border p-2.5 ${
+                              n.is_read
+                                ? 'border-stone-100 bg-stone-50 text-stone-500'
+                                : 'border-amber-200 bg-amber-50/60 text-stone-900'
+                            }`}
+                          >
+                            <p className="font-semibold">{n.title}</p>
+                            {n.body && <p className="mt-0.5 text-[11px]">{n.body}</p>}
+                            {!n.is_read && (
+                              <button
+                                type="button"
+                                onClick={() => void handleMarkNotificationRead(n.id)}
+                                className="mt-1 text-[10px] font-semibold text-amber-800 hover:underline"
+                              >
+                                Mark as read
+                              </button>
+                            )}
+                          </li>
+                        ))}
+                      </ul>
+                    )}
+                  </div>
+                )}
+              </div>
+            )}
 
             <button
               type="button"
@@ -636,18 +757,18 @@ export function FamilyDashboard({
         ) : tab === 'home' ? (
           <div className="grid gap-6 lg:grid-cols-3">
             <section className="space-y-5 lg:col-span-2">
-              <div className="rounded-2xl border border-stone-200 bg-white p-6">
+              <div className="rounded-3xl bg-gradient-to-br from-[#1C2520] to-stone-800 p-7 text-white shadow-sm">
                 <div className="flex flex-wrap items-start justify-between gap-4">
                   <div>
-                    <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-medium text-emerald-800">
+                    <span className="inline-flex items-center gap-1.5 rounded-full bg-white/10 px-2.5 py-0.5 text-xs font-medium text-amber-300">
                       <Shield className="h-3.5 w-3.5" />
                       Role: {myMembership?.role ?? 'member'}
                     </span>
-                    <h1 className="mt-2 text-2xl font-bold text-stone-900">
+                    <h1 className="font-display mt-2.5 text-3xl font-semibold text-white">
                       {selectedFamily.name}
                     </h1>
                     {selectedFamily.tagline && (
-                      <p className="mt-1 text-sm text-stone-600">
+                      <p className="mt-1 text-sm text-stone-300">
                         {selectedFamily.tagline}
                       </p>
                     )}
@@ -655,10 +776,37 @@ export function FamilyDashboard({
                   <button
                     type="button"
                     onClick={() => setTab('settings')}
-                    className="rounded-lg border border-stone-300 px-3 py-1.5 text-xs font-medium text-stone-700 hover:bg-stone-100"
+                    className="rounded-xl border border-white/25 bg-white/10 px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-white/20"
                   >
                     Manage Members &amp; Invites
                   </button>
+                </div>
+
+                <div className="mt-6 grid grid-cols-2 gap-3 sm:grid-cols-4">
+                  <div className="rounded-2xl bg-white/10 p-3.5">
+                    <p className="text-[11px] text-stone-300">Memories</p>
+                    <p className="font-display mt-0.5 text-2xl font-semibold">
+                      {homeCounts.memories}
+                    </p>
+                  </div>
+                  <div className="rounded-2xl bg-white/10 p-3.5">
+                    <p className="text-[11px] text-stone-300">Events</p>
+                    <p className="font-display mt-0.5 text-2xl font-semibold">
+                      {homeCounts.events}
+                    </p>
+                  </div>
+                  <div className="rounded-2xl bg-white/10 p-3.5">
+                    <p className="text-[11px] text-stone-300">Open Tasks</p>
+                    <p className="font-display mt-0.5 text-2xl font-semibold">
+                      {homeCounts.pendingTasks}
+                    </p>
+                  </div>
+                  <div className="rounded-2xl bg-white/10 p-3.5">
+                    <p className="text-[11px] text-stone-300">Vault Docs</p>
+                    <p className="font-display mt-0.5 text-2xl font-semibold">
+                      {homeCounts.documents}
+                    </p>
+                  </div>
                 </div>
               </div>
 
@@ -667,9 +815,9 @@ export function FamilyDashboard({
                   Family Modules
                 </h2>
                 <p className="mt-1 text-xs text-stone-500">
-                  Our Journey, Finances &amp; Insurance, Calendar, Tasks, and
-                  Our Space are live. Vault storage and AI assistant are coming
-                  next.
+                  All 6 core modules — Our Journey, Finances &amp; Insurance,
+                  Calendar, Tasks, Our Space, and Our Vault — are live on AWS
+                  Amplify Gen 3 with PostgreSQL RLS.
                 </p>
 
                 <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">

@@ -1,194 +1,1186 @@
-import { useState } from 'react'
+import { useMemo, useState, type FormEvent } from 'react'
 import {
   ArrowLeft,
   BookHeart,
   Calendar,
   CheckSquare,
+  Eye,
   FolderLock,
+  Heart,
   Home,
+  Lock,
   MapPin,
+  MessageSquareHeart,
+  PiggyBank,
+  Plus,
+  Printer,
+  Search,
+  Send,
   Shield,
+  ShieldCheck,
   Sparkles,
+  Square,
   Users,
   Wallet,
 } from 'lucide-react'
-import { DEMO_FAMILY } from '../data/demoFamily'
+import {
+  DEMO_FAMILY,
+  type DemoExpense,
+  type DemoMilestone,
+  type DemoTask,
+} from '../data/demoFamily'
 
 interface DemoExperienceProps {
   onBack: () => void
   onSignIn: () => void
 }
 
-export function DemoExperience({ onBack, onSignIn }: DemoExperienceProps) {
-  const [activeFilter, setActiveFilter] = useState<string>('All')
-  const categories = ['All', 'Milestone', 'Family Story', 'Adventure']
+type DemoTab = 'home' | 'journey' | 'finances' | 'calendar' | 'vault' | 'insights'
+type RoleView = 'family_admin' | 'viewer'
 
-  const visibleMilestones =
-    activeFilter === 'All'
-      ? DEMO_FAMILY.milestones
-      : DEMO_FAMILY.milestones.filter((m) => m.category === activeFilter)
+const usd = new Intl.NumberFormat('en-US', {
+  style: 'currency',
+  currency: 'USD',
+  maximumFractionDigits: 0,
+})
+
+const CATEGORY_COLORS: Record<DemoExpense['category'], string> = {
+  Housing: 'bg-stone-800',
+  Groceries: 'bg-amber-600',
+  Utilities: 'bg-sky-600',
+  Dining: 'bg-rose-600',
+  Travel: 'bg-violet-600',
+  Health: 'bg-emerald-600',
+}
+
+const SAMPLE_PROMPTS = [
+  'How much did we spend on groceries?',
+  'Which insurance policy renews soonest?',
+  'What tasks or groceries are pending?',
+  'Show memories from our road trip',
+]
+
+export function DemoExperience({ onBack, onSignIn }: DemoExperienceProps) {
+  const [tab, setTab] = useState<DemoTab>('journey')
+  const [roleView, setRoleView] = useState<RoleView>('family_admin')
+  const canWrite = roleView === 'family_admin'
+
+  // Live sandbox state
+  const [milestones, setMilestones] = useState<DemoMilestone[]>(DEMO_FAMILY.milestones)
+  const [likedIds, setLikedIds] = useState<Record<string, boolean>>({})
+  const [journeyFilter, setJourneyFilter] = useState('All')
+  const [albumFilter, setAlbumFilter] = useState('All')
+  const [journeyQuery, setJourneyQuery] = useState('')
+  const [showMemoryForm, setShowMemoryForm] = useState(false)
+  const [memTitle, setMemTitle] = useState('')
+  const [memCategory, setMemCategory] = useState<DemoMilestone['category']>('Milestone')
+  const [memLocation, setMemLocation] = useState('')
+  const [memStory, setMemStory] = useState('')
+  const [memVisibility, setMemVisibility] = useState<'SHARED' | 'PRIVATE'>('SHARED')
+
+  const [expenses, setExpenses] = useState<DemoExpense[]>(DEMO_FAMILY.expenses)
+  const [expTitle, setExpTitle] = useState('')
+  const [expCategory, setExpCategory] = useState<DemoExpense['category']>('Groceries')
+  const [expAmount, setExpAmount] = useState('')
+
+  const [tasks, setTasks] = useState<DemoTask[]>(DEMO_FAMILY.tasks)
+  const [newTaskTitle, setNewTaskTitle] = useState('')
+  const [newTaskType, setNewTaskType] = useState<'task' | 'grocery'>('grocery')
+
+  const [vaultFilter, setVaultFilter] = useState('All')
+
+  // Local deterministic family insight helper
+  const [question, setQuestion] = useState('')
+  const [chatHistory, setChatHistory] = useState<
+    { role: 'user' | 'assistant'; text: string; tool?: string }[]
+  >([
+    {
+      role: 'assistant',
+      tool: 'local_preview',
+      text: 'Ask me about The Rivera-Chen Family’s groceries, insurance renewals, pending tasks, or memories! This preview runs 100% locally in your browser against your current role view (no external LLM calls or costs).',
+    },
+  ])
+
+  const visibleMilestones = useMemo(() => {
+    return milestones.filter((m) => {
+      if (roleView === 'viewer' && m.visibility === 'PRIVATE') return false
+      const catOk = journeyFilter === 'All' || m.category === journeyFilter
+      const albOk = albumFilter === 'All' || m.albumId === albumFilter
+      const q = journeyQuery.trim().toLowerCase()
+      const qOk =
+        !q ||
+        m.title.toLowerCase().includes(q) ||
+        m.story.toLowerCase().includes(q) ||
+        m.location.toLowerCase().includes(q)
+      return catOk && albOk && qOk
+    })
+  }, [milestones, roleView, journeyFilter, albumFilter, journeyQuery])
+
+  const visibleExpenses = useMemo(
+    () => expenses.filter((e) => roleView !== 'viewer' || e.visibility === 'SHARED'),
+    [expenses, roleView],
+  )
+
+  const visiblePolicies = useMemo(
+    () =>
+      DEMO_FAMILY.policies.filter(
+        (p) => roleView !== 'viewer' || p.visibility === 'SHARED',
+      ),
+    [roleView],
+  )
+
+  const visibleEvents = useMemo(
+    () =>
+      DEMO_FAMILY.events.filter(
+        (e) => roleView !== 'viewer' || e.visibility === 'SHARED',
+      ),
+    [roleView],
+  )
+
+  const visibleDocuments = useMemo(
+    () =>
+      DEMO_FAMILY.documents.filter((d) => {
+        if (roleView === 'viewer' && d.visibility === 'PRIVATE') return false
+        return vaultFilter === 'All' || d.category === vaultFilter
+      }),
+    [roleView, vaultFilter],
+  )
+
+  const totalSpent = visibleExpenses.reduce((sum, e) => sum + e.amount, 0)
+  const lifeCover = visiblePolicies
+    .filter((p) => p.coverKind === 'life')
+    .reduce((sum, p) => sum + p.sumInsured, 0)
+  const healthCover = visiblePolicies
+    .filter((p) => p.coverKind === 'health')
+    .reduce((sum, p) => sum + p.sumInsured, 0)
+
+  const spendByCategory = useMemo(() => {
+    const map = new Map<DemoExpense['category'], number>()
+    for (const e of visibleExpenses) {
+      map.set(e.category, (map.get(e.category) ?? 0) + e.amount)
+    }
+    return Array.from(map.entries()).sort((a, b) => b[1] - a[1])
+  }, [visibleExpenses])
+
+  function handleAddMemory(e: FormEvent) {
+    e.preventDefault()
+    if (!memTitle.trim() || !memStory.trim()) return
+    const next: DemoMilestone = {
+      id: `m-${Date.now()}`,
+      albumId: albumFilter === 'All' ? DEMO_FAMILY.albums[0].id : albumFilter,
+      date: new Date().toISOString().slice(0, 10),
+      title: memTitle.trim(),
+      category: memCategory,
+      story: memStory.trim(),
+      author: 'Elena Rivera',
+      location: memLocation.trim() || 'Home',
+      visibility: memVisibility,
+      likes: 1,
+      emoji: memCategory === 'Adventure' ? '🧭' : memCategory === 'Celebration' ? '🎉' : '✨',
+    }
+    setMilestones((prev) => [next, ...prev])
+    setMemTitle('')
+    setMemLocation('')
+    setMemStory('')
+    setShowMemoryForm(false)
+  }
+
+  function handleAddExpense(e: FormEvent) {
+    e.preventDefault()
+    const amount = Number(expAmount)
+    if (!expTitle.trim() || !Number.isFinite(amount) || amount <= 0) return
+    setExpenses((prev) => [
+      {
+        id: `e-${Date.now()}`,
+        title: expTitle.trim(),
+        category: expCategory,
+        amount,
+        paidBy: 'Elena Rivera',
+        date: new Date().toISOString().slice(0, 10),
+        visibility: 'SHARED',
+      },
+      ...prev,
+    ])
+    setExpTitle('')
+    setExpAmount('')
+  }
+
+  function handleAddTask(e: FormEvent) {
+    e.preventDefault()
+    if (!newTaskTitle.trim()) return
+    setTasks((prev) => [
+      {
+        id: `t-${Date.now()}`,
+        title: newTaskTitle.trim(),
+        listType: newTaskType,
+        completed: false,
+        assignee: 'Elena Rivera',
+      },
+      ...prev,
+    ])
+    setNewTaskTitle('')
+  }
+
+  function runInsightQuery(raw: string) {
+    const q = raw.trim()
+    if (!q) return
+    const lower = q.toLowerCase()
+    let answer = ''
+    let tool = 'family_summary'
+
+    if (lower.includes('grocer') || lower.includes('spend') || lower.includes('budget') || lower.includes('expense')) {
+      tool = 'get_family_expenses'
+      const grocery = visibleExpenses
+        .filter((e) => e.category === 'Groceries')
+        .reduce((s, e) => s + e.amount, 0)
+      const groceryLimit = DEMO_FAMILY.budgets.find((b) => b.category === 'Groceries')?.limit ?? 600
+      answer = `Visible spending this month is ${usd.format(totalSpent)} across ${visibleExpenses.length} expenses. Groceries total ${usd.format(grocery)} out of a ${usd.format(groceryLimit)} budget (${Math.round((grocery / groceryLimit) * 100)}% used).`
+    } else if (lower.includes('insur') || lower.includes('renew') || lower.includes('policy')) {
+      tool = 'get_insurance_renewals'
+      const sorted = [...visiblePolicies].sort((a, b) => a.daysUntilRenewal - b.daysUntilRenewal)
+      if (sorted.length === 0) {
+        answer = 'No insurance policies are visible for your current role.'
+      } else {
+        const next = sorted[0]
+        answer = `Soonest renewal: ${next.name} (${next.insurer}) on ${next.renewalDate} — in ${next.daysUntilRenewal} days. Note: Life cover (${usd.format(lifeCover)}) and Health cover (${usd.format(healthCover)}) are tracked separately.`
+      }
+    } else if (lower.includes('task') || lower.includes('todo') || lower.includes('list') || lower.includes('buy')) {
+      tool = 'get_pending_tasks'
+      const pending = tasks.filter((t) => !t.completed)
+      answer = pending.length === 0
+        ? 'Everything on the family checklist is complete!'
+        : `There are ${pending.length} pending items: ${pending.map((p) => `${p.title} (${p.listType})`).join('; ')}.`
+    } else if (lower.includes('memor') || lower.includes('trip') || lower.includes('road') || lower.includes('journey') || lower.includes('story')) {
+      tool = 'search_family_memories'
+      const hits = visibleMilestones.filter(
+        (m) =>
+          m.title.toLowerCase().includes('road') ||
+          m.category === 'Adventure' ||
+          lower.includes('memor') ||
+          lower.includes('journey'),
+      )
+      const top = hits[0] ?? visibleMilestones[0]
+      answer = top
+        ? `Found "${top.title}" (${top.date}, ${top.location}): ${top.story}`
+        : 'No matching memories are visible for your current role.'
+    } else {
+      answer = `In your current ${roleView} view, ${DEMO_FAMILY.name} has ${visibleMilestones.length} memories, ${visibleExpenses.length} visible expenses (${usd.format(totalSpent)}), ${visiblePolicies.length} visible policies, ${visibleEvents.length} upcoming events, and ${tasks.filter((t) => !t.completed).length} pending tasks.`
+    }
+
+    setChatHistory((prev) => [
+      ...prev,
+      { role: 'user', text: q },
+      { role: 'assistant', text: answer, tool },
+    ])
+    setQuestion('')
+  }
+
+  const NAV_ITEMS: { id: DemoTab; label: string; icon: typeof Home }[] = [
+    { id: 'home', label: 'Our Home', icon: Home },
+    { id: 'journey', label: 'Our Journey', icon: BookHeart },
+    { id: 'finances', label: 'Finances & Insurance', icon: Wallet },
+    { id: 'calendar', label: 'Calendar & Tasks', icon: Calendar },
+    { id: 'vault', label: 'Our Vault', icon: FolderLock },
+    { id: 'insights', label: 'Family Insights', icon: Sparkles },
+  ]
 
   return (
-    <div className="min-h-screen bg-stone-50">
-      <div className="border-b border-amber-200 bg-amber-50 px-6 py-2.5 text-center text-xs font-medium text-amber-950">
-        Interactive Demo Mode — Viewing synthetic sample data for{' '}
-        <strong>{DEMO_FAMILY.name}</strong>. No real personal or family data is
-        stored or exposed.
+    <div className="min-h-screen bg-[#FAF7F2] text-stone-900">
+      {/* Top Demo Banner */}
+      <div className="no-print border-b border-amber-200 bg-amber-50 px-4 py-2 text-center text-xs font-medium text-amber-950">
+        Interactive Sandbox — Exploring synthetic data for{' '}
+        <strong>{DEMO_FAMILY.name}</strong>. Changes stay in your browser; zero
+        real personal data is stored.
       </div>
 
-      <header className="border-b border-stone-200 bg-white">
-        <div className="mx-auto flex max-w-6xl items-center justify-between px-6 py-4">
+      {/* Header */}
+      <header className="no-print sticky top-0 z-30 border-b border-stone-200/80 bg-white/95 backdrop-blur-md">
+        <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 px-4 py-3 sm:px-6">
           <div className="flex items-center gap-3">
             <button
               type="button"
               onClick={onBack}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-stone-200 px-3 py-1.5 text-xs font-medium text-stone-700 hover:bg-stone-100"
+              className="inline-flex items-center gap-1 rounded-xl border border-stone-200 px-3 py-1.5 text-xs font-semibold text-stone-700 hover:bg-stone-100"
             >
               <ArrowLeft className="h-3.5 w-3.5" />
-              Back
+              Overview
             </button>
             <div>
-              <h1 className="text-base font-semibold text-stone-900">
+              <h1 className="font-display text-base font-semibold leading-tight text-[#1C2520]">
                 {DEMO_FAMILY.name}
               </h1>
-              <p className="text-xs text-stone-500">{DEMO_FAMILY.tagline}</p>
+              <p className="hidden text-[11px] text-stone-500 sm:block">
+                {DEMO_FAMILY.tagline}
+              </p>
             </div>
           </div>
 
-          <button
-            type="button"
-            onClick={onSignIn}
-            className="rounded-lg bg-stone-900 px-4 py-2 text-xs font-semibold text-white hover:bg-stone-800"
-          >
-            Sign In / Create Real Family
-          </button>
+          <div className="flex flex-wrap items-center gap-2">
+            {/* Live Role / RLS Perspective Switcher */}
+            <div className="inline-flex items-center gap-1 rounded-xl border border-stone-200 bg-stone-100 p-1 text-[11px]">
+              <Eye className="ml-1.5 h-3.5 w-3.5 text-stone-500" />
+              <button
+                type="button"
+                onClick={() => setRoleView('family_admin')}
+                className={`rounded-lg px-2.5 py-1 font-semibold transition ${
+                  roleView === 'family_admin'
+                    ? 'bg-white text-emerald-800 shadow-xs'
+                    : 'text-stone-600 hover:text-stone-900'
+                }`}
+              >
+                Admin view
+              </button>
+              <button
+                type="button"
+                onClick={() => setRoleView('viewer')}
+                className={`rounded-lg px-2.5 py-1 font-semibold transition ${
+                  roleView === 'viewer'
+                    ? 'bg-white text-amber-900 shadow-xs'
+                    : 'text-stone-600 hover:text-stone-900'
+                }`}
+              >
+                Viewer (RLS test)
+              </button>
+            </div>
+
+            <button
+              type="button"
+              onClick={onSignIn}
+              className="rounded-xl bg-[#1C2520] px-4 py-2 text-xs font-semibold text-white hover:bg-stone-800"
+            >
+              Sign In / Create Family
+            </button>
+          </div>
         </div>
+
+        {/* Navigation Tabs */}
+        <nav className="mx-auto flex max-w-6xl gap-1 overflow-x-auto px-4 pb-2.5 sm:px-6">
+          {NAV_ITEMS.map((item) => {
+            const Icon = item.icon
+            const active = tab === item.id
+            return (
+              <button
+                key={item.id}
+                type="button"
+                onClick={() => setTab(item.id)}
+                className={`inline-flex shrink-0 items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-semibold transition ${
+                  active
+                    ? 'bg-amber-700 text-white shadow-xs'
+                    : 'text-stone-600 hover:bg-stone-100 hover:text-stone-900'
+                }`}
+              >
+                <Icon className="h-3.5 w-3.5" />
+                {item.label}
+              </button>
+            )
+          })}
+        </nav>
       </header>
 
-      <main className="mx-auto grid max-w-6xl gap-6 px-6 py-8 lg:grid-cols-3">
-        <section className="space-y-5 lg:col-span-2">
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <div className="flex items-center gap-2">
-              <BookHeart className="h-5 w-5 text-amber-700" />
-              <h2 className="text-xl font-bold text-stone-900">
-                Our Journey (Preview)
-              </h2>
+      <main className="print-full mx-auto max-w-6xl space-y-6 px-4 py-8 sm:px-6">
+        {roleView === 'viewer' && (
+          <div className="no-print flex items-center gap-2 rounded-2xl border border-amber-300 bg-amber-50 px-4 py-3 text-xs text-amber-950">
+            <Lock className="h-4 w-4 shrink-0 text-amber-700" />
+            <span>
+              <strong>Viewer Mode active:</strong> Just like our real PostgreSQL
+              Row-Level Security rules, <code>PRIVATE</code> /{' '}
+              <code>SELECTED_MEMBERS</code> records are hidden and all write
+              actions are locked. Switch back to <strong>Admin view</strong> to
+              edit.
+            </span>
+          </div>
+        )}
+
+        {/* OUR HOME */}
+        {tab === 'home' && (
+          <div className="animate-fade-up grid gap-6 lg:grid-cols-3">
+            <div className="space-y-6 lg:col-span-2">
+              <div className="rounded-3xl bg-gradient-to-br from-[#1C2520] to-stone-800 p-7 text-white shadow-md">
+                <span className="inline-flex items-center gap-1.5 rounded-full bg-white/10 px-3 py-1 text-[11px] font-semibold text-amber-300">
+                  <Shield className="h-3.5 w-3.5" />
+                  Role: {roleView}
+                </span>
+                <h2 className="font-display mt-3 text-3xl font-semibold">
+                  Welcome home, Elena
+                </h2>
+                <p className="mt-1.5 text-sm text-stone-300">
+                  {DEMO_FAMILY.tagline}
+                </p>
+
+                <div className="mt-6 grid grid-cols-2 gap-3 sm:grid-cols-4">
+                  <div className="rounded-2xl bg-white/10 p-3.5">
+                    <p className="text-[11px] text-stone-300">Memories</p>
+                    <p className="font-display mt-1 text-2xl font-semibold">
+                      {visibleMilestones.length}
+                    </p>
+                  </div>
+                  <div className="rounded-2xl bg-white/10 p-3.5">
+                    <p className="text-[11px] text-stone-300">Dec Spend</p>
+                    <p className="font-display mt-1 text-2xl font-semibold">
+                      {usd.format(totalSpent)}
+                    </p>
+                  </div>
+                  <div className="rounded-2xl bg-white/10 p-3.5">
+                    <p className="text-[11px] text-stone-300">Pending Tasks</p>
+                    <p className="font-display mt-1 text-2xl font-semibold">
+                      {tasks.filter((t) => !t.completed).length}
+                    </p>
+                  </div>
+                  <div className="rounded-2xl bg-white/10 p-3.5">
+                    <p className="text-[11px] text-stone-300">Vault Docs</p>
+                    <p className="font-display mt-1 text-2xl font-semibold">
+                      {visibleDocuments.length}
+                    </p>
+                  </div>
+                </div>
+              </div>
+
+              <div className="rounded-2xl border border-stone-200 bg-white p-6">
+                <div className="flex items-center justify-between">
+                  <h3 className="text-sm font-bold text-stone-900">
+                    Latest From Our Journey
+                  </h3>
+                  <button
+                    type="button"
+                    onClick={() => setTab('journey')}
+                    className="text-xs font-semibold text-amber-800 hover:underline"
+                  >
+                    Open timeline
+                  </button>
+                </div>
+                <div className="mt-4 space-y-3">
+                  {visibleMilestones.slice(0, 3).map((m) => (
+                    <div
+                      key={m.id}
+                      className="flex items-start gap-3 rounded-xl border border-stone-100 bg-stone-50/70 p-3.5"
+                    >
+                      <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-amber-100 text-base">
+                        {m.emoji}
+                      </span>
+                      <div className="min-w-0 flex-1">
+                        <p className="text-sm font-semibold text-stone-900">
+                          {m.title}
+                        </p>
+                        <p className="line-clamp-1 text-xs text-stone-600">
+                          {m.story}
+                        </p>
+                        <p className="mt-1 text-[11px] text-stone-400">
+                          {m.date} · {m.location} · Shared by {m.author}
+                        </p>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
             </div>
-            <div className="flex flex-wrap gap-1.5">
-              {categories.map((cat) => (
+
+            <aside className="space-y-5">
+              <div className="rounded-2xl border border-stone-200 bg-white p-5">
+                <div className="flex items-center gap-2 text-sm font-bold text-stone-900">
+                  <Users className="h-4 w-4 text-amber-700" />
+                  Family Members ({DEMO_FAMILY.members.length})
+                </div>
+                <ul className="mt-4 space-y-3">
+                  {DEMO_FAMILY.members.map((m) => (
+                    <li
+                      key={m.name}
+                      className="flex items-center justify-between text-sm"
+                    >
+                      <div className="flex items-center gap-2.5">
+                        <span
+                          className={`flex h-8 w-8 items-center justify-center rounded-full text-xs font-bold ${m.color}`}
+                        >
+                          {m.initials}
+                        </span>
+                        <span className="font-medium text-stone-800">
+                          {m.name}
+                        </span>
+                      </div>
+                      <span className="rounded-md bg-stone-100 px-2 py-0.5 text-[11px] font-medium text-stone-600">
+                        {m.role}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+
+              <div className="rounded-2xl border border-stone-200 bg-white p-5">
+                <div className="flex items-center gap-2 text-sm font-bold text-stone-900">
+                  <Calendar className="h-4 w-4 text-amber-700" />
+                  Upcoming Highlights
+                </div>
+                <ul className="mt-3 space-y-2.5 text-xs">
+                  {visibleEvents.map((ev) => (
+                    <li
+                      key={ev.id}
+                      className="rounded-xl border border-stone-100 bg-stone-50 p-3"
+                    >
+                      <p className="font-semibold text-stone-900">{ev.title}</p>
+                      <p className="mt-0.5 text-stone-500">
+                        {ev.date} · {ev.time}
+                      </p>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            </aside>
+          </div>
+        )}
+
+        {/* OUR JOURNEY */}
+        {tab === 'journey' && (
+          <div className="animate-fade-up space-y-6">
+            <div className="flex flex-wrap items-center justify-between gap-4 rounded-3xl border border-amber-200 bg-gradient-to-r from-amber-50 via-white to-amber-50/50 p-6">
+              <div>
+                <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-widest text-amber-800">
+                  <BookHeart className="h-3.5 w-3.5" />
+                  Signature Personal Expression Module
+                </span>
+                <h2 className="font-display mt-1 text-3xl font-semibold text-[#1C2520]">
+                  Our Journey
+                </h2>
+                <p className="mt-1 text-xs text-stone-600">
+                  {visibleMilestones.length} memories · {DEMO_FAMILY.albums.length} albums · 2024–2026
+                </p>
+              </div>
+              <div className="no-print flex flex-wrap gap-2">
                 <button
-                  key={cat}
                   type="button"
-                  onClick={() => setActiveFilter(cat)}
-                  className={`rounded-full px-3 py-1 text-xs font-medium transition ${
-                    activeFilter === cat
-                      ? 'bg-amber-700 text-white'
-                      : 'bg-white text-stone-600 ring-1 ring-stone-200 hover:bg-stone-100'
-                  }`}
+                  onClick={() => window.print()}
+                  className="inline-flex items-center gap-1.5 rounded-xl border border-stone-300 bg-white px-3.5 py-2 text-xs font-semibold text-stone-800 hover:bg-stone-100"
                 >
-                  {cat}
+                  <Printer className="h-3.5 w-3.5" />
+                  Print Keepsake
+                </button>
+                {canWrite && (
+                  <button
+                    type="button"
+                    onClick={() => setShowMemoryForm((v) => !v)}
+                    className="inline-flex items-center gap-1.5 rounded-xl bg-amber-700 px-4 py-2 text-xs font-semibold text-white hover:bg-amber-800"
+                  >
+                    <Plus className="h-4 w-4" />
+                    {showMemoryForm ? 'Close' : 'Add Memory'}
+                  </button>
+                )}
+              </div>
+            </div>
+
+            {showMemoryForm && canWrite && (
+              <form
+                onSubmit={handleAddMemory}
+                className="no-print space-y-3 rounded-2xl border border-amber-200 bg-white p-6 shadow-xs"
+              >
+                <h3 className="text-sm font-bold text-stone-900">
+                  Add a Chapter to Our Journey
+                </h3>
+                <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+                  <input
+                    required
+                    value={memTitle}
+                    onChange={(e) => setMemTitle(e.target.value)}
+                    placeholder="Memory title"
+                    className="rounded-xl border border-stone-300 px-3 py-2 text-xs"
+                  />
+                  <select
+                    value={memCategory}
+                    onChange={(e) =>
+                      setMemCategory(e.target.value as DemoMilestone['category'])
+                    }
+                    className="rounded-xl border border-stone-300 px-3 py-2 text-xs"
+                  >
+                    {['Milestone', 'Family Story', 'Adventure', 'Celebration', 'Tradition'].map((c) => (
+                      <option key={c} value={c}>
+                        {c}
+                      </option>
+                    ))}
+                  </select>
+                  <input
+                    value={memLocation}
+                    onChange={(e) => setMemLocation(e.target.value)}
+                    placeholder="Location (e.g. Cannon Beach)"
+                    className="rounded-xl border border-stone-300 px-3 py-2 text-xs"
+                  />
+                  <select
+                    value={memVisibility}
+                    onChange={(e) =>
+                      setMemVisibility(e.target.value as 'SHARED' | 'PRIVATE')
+                    }
+                    className="rounded-xl border border-stone-300 px-3 py-2 text-xs"
+                  >
+                    <option value="SHARED">Shared with family</option>
+                    <option value="PRIVATE">Private draft</option>
+                  </select>
+                </div>
+                <textarea
+                  required
+                  rows={2}
+                  value={memStory}
+                  onChange={(e) => setMemStory(e.target.value)}
+                  placeholder="Write the story behind this moment..."
+                  className="w-full rounded-xl border border-stone-300 px-3 py-2 text-xs"
+                />
+                <button
+                  type="submit"
+                  className="rounded-xl bg-[#1C2520] px-4 py-2 text-xs font-semibold text-white hover:bg-stone-800"
+                >
+                  Save to Timeline
+                </button>
+              </form>
+            )}
+
+            {/* Albums + Filters */}
+            <div className="no-print flex flex-wrap items-center justify-between gap-3">
+              <div className="flex flex-wrap gap-1.5">
+                {['All', 'Milestone', 'Family Story', 'Adventure', 'Celebration', 'Tradition'].map((cat) => (
+                  <button
+                    key={cat}
+                    type="button"
+                    onClick={() => setJourneyFilter(cat)}
+                    className={`rounded-full px-3 py-1 text-xs font-semibold transition ${
+                      journeyFilter === cat
+                        ? 'bg-[#1C2520] text-white'
+                        : 'bg-white text-stone-600 ring-1 ring-stone-200 hover:bg-stone-100'
+                    }`}
+                  >
+                    {cat}
+                  </button>
+                ))}
+              </div>
+              <div className="flex flex-wrap items-center gap-2">
+                <select
+                  aria-label="Filter by album"
+                  value={albumFilter}
+                  onChange={(e) => setAlbumFilter(e.target.value)}
+                  className="rounded-xl border border-stone-300 bg-white px-3 py-1.5 text-xs font-medium"
+                >
+                  <option value="All">All Albums</option>
+                  {DEMO_FAMILY.albums.map((a) => (
+                    <option key={a.id} value={a.id}>
+                      {a.title} ({a.year})
+                    </option>
+                  ))}
+                </select>
+                <div className="relative">
+                  <Search className="pointer-events-none absolute left-2.5 top-2 h-3.5 w-3.5 text-stone-400" />
+                  <input
+                    value={journeyQuery}
+                    onChange={(e) => setJourneyQuery(e.target.value)}
+                    placeholder="Search stories..."
+                    className="w-40 rounded-xl border border-stone-300 bg-white py-1.5 pl-8 pr-3 text-xs sm:w-48"
+                  />
+                </div>
+              </div>
+            </div>
+
+            {/* Editorial Timeline Spine */}
+            <div className="relative space-y-5 pl-6 before:absolute before:bottom-4 before:left-[15px] before:top-4 before:w-0.5 before:bg-amber-200 sm:pl-10 sm:before:left-[19px]">
+              {visibleMilestones.map((item) => {
+                const liked = Boolean(likedIds[item.id])
+                const album = DEMO_FAMILY.albums.find((a) => a.id === item.albumId)
+                return (
+                  <article
+                    key={item.id}
+                    className="relative rounded-2xl border border-stone-200 bg-white p-6 shadow-xs transition hover:border-amber-300 hover:shadow-md"
+                  >
+                    <span className="absolute -left-6 top-6 flex h-8 w-8 items-center justify-center rounded-full bg-amber-50 text-base ring-2 ring-amber-300 sm:-left-10 sm:h-10 sm:w-10">
+                      {item.emoji}
+                    </span>
+                    <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-stone-500">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="rounded-full bg-amber-100/80 px-2.5 py-0.5 font-semibold text-amber-950">
+                          {item.category}
+                        </span>
+                        <span className="font-medium text-stone-700">
+                          {item.date}
+                        </span>
+                        {album && (
+                          <span className="rounded-full bg-stone-100 px-2.5 py-0.5 text-[11px] text-stone-600">
+                            {album.title}
+                          </span>
+                        )}
+                        {item.visibility === 'PRIVATE' && (
+                          <span className="inline-flex items-center gap-1 rounded-full bg-stone-800 px-2 py-0.5 text-[10px] text-white">
+                            <Lock className="h-3 w-3" /> Private
+                          </span>
+                        )}
+                      </div>
+                      <span className="inline-flex items-center gap-1 text-stone-500">
+                        <MapPin className="h-3.5 w-3.5" />
+                        {item.location}
+                      </span>
+                    </div>
+                    <h3 className="font-display mt-3 text-xl font-semibold text-[#1C2520]">
+                      {item.title}
+                    </h3>
+                    <p className="mt-2 text-sm leading-relaxed text-stone-600">
+                      {item.story}
+                    </p>
+                    <div className="mt-4 flex items-center justify-between border-t border-stone-100 pt-3 text-xs">
+                      <span className="text-stone-400">
+                        Preserved by <strong className="text-stone-600">{item.author}</strong>
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setLikedIds((prev) => ({ ...prev, [item.id]: !prev[item.id] }))
+                        }
+                        className={`no-print inline-flex items-center gap-1.5 rounded-full px-3 py-1 font-semibold transition ${
+                          liked
+                            ? 'bg-rose-50 text-rose-700 ring-1 ring-rose-200'
+                            : 'bg-stone-100 text-stone-600 hover:bg-rose-50 hover:text-rose-700'
+                        }`}
+                      >
+                        <Heart className={`h-3.5 w-3.5 ${liked ? 'fill-current' : ''}`} />
+                        {item.likes + (liked ? 1 : 0)}
+                      </button>
+                    </div>
+                  </article>
+                )
+              })}
+            </div>
+          </div>
+        )}
+
+        {/* FINANCES & INSURANCE */}
+        {tab === 'finances' && (
+          <div className="animate-fade-up space-y-6">
+            {/* KPI Row — Separates Life Cover vs Health Cover strictly */}
+            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+              <div className="rounded-2xl border border-stone-200 bg-white p-5">
+                <p className="text-xs font-medium text-stone-500">December Spending</p>
+                <p className="font-display mt-1 text-2xl font-semibold text-stone-900">
+                  {usd.format(totalSpent)}
+                </p>
+                <p className="mt-1 text-[11px] text-stone-400">
+                  {visibleExpenses.length} visible expenses
+                </p>
+              </div>
+              <div className="rounded-2xl border border-emerald-200 bg-emerald-50/70 p-5">
+                <p className="text-xs font-medium text-emerald-800">Life Cover (Separate)</p>
+                <p className="font-display mt-1 text-2xl font-semibold text-emerald-950">
+                  {lifeCover > 0 ? usd.format(lifeCover) : 'Hidden (RLS)'}
+                </p>
+                <p className="mt-1 text-[11px] text-emerald-700">
+                  Term life protection only
+                </p>
+              </div>
+              <div className="rounded-2xl border border-sky-200 bg-sky-50/70 p-5">
+                <p className="text-xs font-medium text-sky-800">Health Cover (Separate)</p>
+                <p className="font-display mt-1 text-2xl font-semibold text-sky-950">
+                  {usd.format(healthCover)}
+                </p>
+                <p className="mt-1 text-[11px] text-sky-700">
+                  Never combined with life cover
+                </p>
+              </div>
+              <div className="rounded-2xl border border-amber-200 bg-amber-50/70 p-5">
+                <p className="text-xs font-medium text-amber-900">Savings Progress</p>
+                <p className="font-display mt-1 text-2xl font-semibold text-amber-950">
+                  {usd.format(DEMO_FAMILY.goals.reduce((s, g) => s + g.current, 0))}
+                </p>
+                <p className="mt-1 text-[11px] text-amber-800">
+                  Across {DEMO_FAMILY.goals.length} active goals
+                </p>
+              </div>
+            </div>
+
+            <div className="grid gap-6 lg:grid-cols-2">
+              {/* Spending Breakdown Chart */}
+              <div className="rounded-2xl border border-stone-200 bg-white p-6">
+                <h3 className="text-sm font-bold text-stone-900">
+                  Spending by Category
+                </h3>
+                <div className="mt-4 space-y-3">
+                  {spendByCategory.map(([cat, amt]) => {
+                    const pct = totalSpent > 0 ? Math.round((amt / totalSpent) * 100) : 0
+                    return (
+                      <div key={cat} className="space-y-1">
+                        <div className="flex justify-between text-xs">
+                          <span className="font-medium text-stone-700">{cat}</span>
+                          <span className="font-semibold text-stone-900">
+                            {usd.format(amt)} ({pct}%)
+                          </span>
+                        </div>
+                        <div className="h-2.5 overflow-hidden rounded-full bg-stone-100">
+                          <div
+                            className={`h-full rounded-full ${CATEGORY_COLORS[cat]}`}
+                            style={{ width: `${Math.max(pct, 4)}%` }}
+                          />
+                        </div>
+                      </div>
+                    )
+                  })}
+                </div>
+
+                {canWrite && (
+                  <form
+                    onSubmit={handleAddExpense}
+                    className="mt-5 flex flex-wrap gap-2 border-t border-stone-100 pt-4"
+                  >
+                    <input
+                      required
+                      value={expTitle}
+                      onChange={(e) => setExpTitle(e.target.value)}
+                      placeholder="Quick add expense..."
+                      className="min-w-[140px] flex-1 rounded-xl border border-stone-300 px-3 py-1.5 text-xs"
+                    />
+                    <select
+                      value={expCategory}
+                      onChange={(e) =>
+                        setExpCategory(e.target.value as DemoExpense['category'])
+                      }
+                      className="rounded-xl border border-stone-300 px-2 py-1.5 text-xs"
+                    >
+                      {Object.keys(CATEGORY_COLORS).map((c) => (
+                        <option key={c} value={c}>
+                          {c}
+                        </option>
+                      ))}
+                    </select>
+                    <input
+                      required
+                      type="number"
+                      min="1"
+                      value={expAmount}
+                      onChange={(e) => setExpAmount(e.target.value)}
+                      placeholder="$"
+                      className="w-20 rounded-xl border border-stone-300 px-2.5 py-1.5 text-xs"
+                    />
+                    <button
+                      type="submit"
+                      className="rounded-xl bg-[#1C2520] px-3.5 py-1.5 text-xs font-semibold text-white"
+                    >
+                      Add
+                    </button>
+                  </form>
+                )}
+              </div>
+
+              {/* Savings Goals */}
+              <div className="rounded-2xl border border-stone-200 bg-white p-6">
+                <div className="flex items-center gap-2 text-sm font-bold text-stone-900">
+                  <PiggyBank className="h-4 w-4 text-amber-700" />
+                  Savings Goals
+                </div>
+                <div className="mt-4 space-y-4">
+                  {DEMO_FAMILY.goals.map((g) => {
+                    const pct = Math.min(100, Math.round((g.current / g.target) * 100))
+                    return (
+                      <div key={g.id} className="space-y-1.5">
+                        <div className="flex items-center justify-between text-xs">
+                          <span className="font-semibold text-stone-800">{g.title}</span>
+                          <span className="text-stone-500">Target {g.targetDate}</span>
+                        </div>
+                        <div className="h-2.5 overflow-hidden rounded-full bg-amber-100">
+                          <div
+                            className="h-full rounded-full bg-amber-600"
+                            style={{ width: `${pct}%` }}
+                          />
+                        </div>
+                        <p className="text-[11px] text-stone-500">
+                          {usd.format(g.current)} of {usd.format(g.target)} ({pct}%)
+                        </p>
+                      </div>
+                    )
+                  })}
+                </div>
+              </div>
+            </div>
+
+            {/* Insurance Portfolio */}
+            <div className="rounded-2xl border border-stone-200 bg-white p-6">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex items-center gap-2 text-sm font-bold text-stone-900">
+                  <ShieldCheck className="h-4 w-4 text-emerald-700" />
+                  Family Insurance Portfolio
+                </div>
+                <span className="text-[11px] text-stone-500">
+                  Life &amp; health covers tracked separately · Private policies restricted by RLS
+                </span>
+              </div>
+              <div className="mt-4 grid gap-4 md:grid-cols-3">
+                {visiblePolicies.map((p) => (
+                  <div
+                    key={p.id}
+                    className="rounded-2xl border border-stone-200 bg-stone-50/70 p-4 text-xs"
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="rounded-full bg-white px-2.5 py-0.5 font-semibold text-stone-700 ring-1 ring-stone-200">
+                        {p.type}
+                      </span>
+                      <span
+                        className={`rounded-full px-2 py-0.5 text-[10px] font-semibold ${
+                          p.daysUntilRenewal <= 30
+                            ? 'bg-amber-200 text-amber-950'
+                            : 'bg-emerald-100 text-emerald-800'
+                        }`}
+                      >
+                        Renews in {p.daysUntilRenewal}d
+                      </span>
+                    </div>
+                    <h4 className="mt-3 text-sm font-bold text-stone-900">{p.name}</h4>
+                    <p className="text-stone-500">{p.insurer} · {p.coveredMembers}</p>
+                    <div className="mt-3 flex justify-between border-t border-stone-200 pt-2.5">
+                      <div>
+                        <p className="text-[10px] text-stone-400">Cover</p>
+                        <p className="font-bold text-stone-900">{usd.format(p.sumInsured)}</p>
+                      </div>
+                      <div className="text-right">
+                        <p className="text-[10px] text-stone-400">Annual Premium</p>
+                        <p className="font-bold text-stone-900">{usd.format(p.annualPremium)}</p>
+                      </div>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* CALENDAR & TASKS */}
+        {tab === 'calendar' && (
+          <div className="animate-fade-up grid gap-6 lg:grid-cols-3">
+            <section className="space-y-4 rounded-2xl border border-stone-200 bg-white p-6">
+              <div className="flex items-center gap-2 text-sm font-bold text-stone-900">
+                <Calendar className="h-4 w-4 text-amber-700" />
+                Our Calendar
+              </div>
+              <ul className="space-y-2.5 text-xs">
+                {visibleEvents.map((ev) => (
+                  <li key={ev.id} className="rounded-xl border border-stone-100 bg-stone-50 p-3.5">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="font-bold text-stone-900">{ev.title}</span>
+                      {ev.visibility === 'PRIVATE' && <Lock className="h-3.5 w-3.5 text-stone-400" />}
+                    </div>
+                    <p className="mt-1 text-stone-500">
+                      {ev.category} · {ev.date} · {ev.time}
+                    </p>
+                  </li>
+                ))}
+              </ul>
+            </section>
+
+            <section className="space-y-4 rounded-2xl border border-stone-200 bg-white p-6">
+              <div className="flex items-center gap-2 text-sm font-bold text-stone-900">
+                <CheckSquare className="h-4 w-4 text-amber-700" />
+                Home Tasks &amp; Groceries
+              </div>
+              {canWrite && (
+                <form onSubmit={handleAddTask} className="flex gap-2">
+                  <input
+                    required
+                    value={newTaskTitle}
+                    onChange={(e) => setNewTaskTitle(e.target.value)}
+                    placeholder="Add item..."
+                    className="min-w-0 flex-1 rounded-xl border border-stone-300 px-3 py-1.5 text-xs"
+                  />
+                  <select
+                    value={newTaskType}
+                    onChange={(e) => setNewTaskType(e.target.value as 'task' | 'grocery')}
+                    className="rounded-xl border border-stone-300 px-2 py-1.5 text-xs"
+                  >
+                    <option value="grocery">Grocery</option>
+                    <option value="task">Task</option>
+                  </select>
+                  <button
+                    type="submit"
+                    className="rounded-xl bg-amber-700 px-3 py-1.5 text-xs font-semibold text-white"
+                  >
+                    <Plus className="h-3.5 w-3.5" />
+                  </button>
+                </form>
+              )}
+              <ul className="space-y-2 text-xs">
+                {tasks.map((t) => (
+                  <li key={t.id}>
+                    <button
+                      type="button"
+                      disabled={!canWrite}
+                      onClick={() =>
+                        setTasks((prev) =>
+                          prev.map((row) =>
+                            row.id === t.id ? { ...row, completed: !row.completed } : row,
+                          ),
+                        )
+                      }
+                      className="flex w-full items-start gap-2.5 rounded-xl border border-stone-100 p-3 text-left transition hover:bg-stone-50 disabled:cursor-default"
+                    >
+                      {t.completed ? (
+                        <CheckSquare className="mt-0.5 h-4 w-4 shrink-0 text-emerald-700" />
+                      ) : (
+                        <Square className="mt-0.5 h-4 w-4 shrink-0 text-stone-400" />
+                      )}
+                      <div>
+                        <p className={t.completed ? 'line-through text-stone-400' : 'font-medium text-stone-900'}>
+                          {t.title}
+                        </p>
+                        <p className="text-[11px] text-stone-400">
+                          {t.listType} · {t.assignee}
+                        </p>
+                      </div>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            </section>
+
+            <section className="space-y-4 rounded-2xl border border-stone-200 bg-white p-6">
+              <div className="flex items-center gap-2 text-sm font-bold text-stone-900">
+                <MessageSquareHeart className="h-4 w-4 text-amber-700" />
+                Our Space Notes
+              </div>
+              <ul className="space-y-3 text-xs">
+                {DEMO_FAMILY.notes.map((n) => (
+                  <li key={n.id} className="rounded-xl border border-stone-100 bg-amber-50/40 p-4">
+                    <p className="font-bold text-stone-900">{n.title}</p>
+                    <p className="mt-1 leading-relaxed text-stone-600">{n.body}</p>
+                    <p className="mt-2 text-[11px] text-stone-400">
+                      {n.author} · {n.date}
+                    </p>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          </div>
+        )}
+
+        {/* OUR VAULT */}
+        {tab === 'vault' && (
+          <div className="animate-fade-up space-y-5">
+            <div className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-stone-200 bg-white p-6">
+              <div className="flex items-start gap-3">
+                <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#1C2520] text-amber-300">
+                  <FolderLock className="h-5 w-5" />
+                </div>
+                <div>
+                  <h2 className="font-display text-2xl font-semibold text-stone-900">
+                    Our Vault
+                  </h2>
+                  <p className="text-xs text-stone-600">
+                    Private-by-default document registry with S3-ready key isolation (`families/demo/documents/...`).
+                  </p>
+                </div>
+              </div>
+              <div className="flex flex-wrap gap-1.5">
+                {['All', 'Insurance', 'Home', 'Memory Photo'].map((cat) => (
+                  <button
+                    key={cat}
+                    type="button"
+                    onClick={() => setVaultFilter(cat)}
+                    className={`rounded-full px-3 py-1 text-xs font-semibold ${
+                      vaultFilter === cat
+                        ? 'bg-[#1C2520] text-white'
+                        : 'bg-stone-100 text-stone-600 hover:bg-stone-200'
+                    }`}
+                  >
+                    {cat}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div className="grid gap-4 sm:grid-cols-2">
+              {visibleDocuments.map((d) => (
+                <div
+                  key={d.id}
+                  className="rounded-2xl border border-stone-200 bg-white p-5 text-xs shadow-xs"
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="font-bold text-stone-900">{d.title}</span>
+                    <span
+                      className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[10px] font-semibold ${
+                        d.visibility === 'PRIVATE'
+                          ? 'bg-stone-900 text-white'
+                          : 'bg-emerald-100 text-emerald-800'
+                      }`}
+                    >
+                      {d.visibility === 'PRIVATE' ? <Lock className="h-3 w-3" /> : <Users className="h-3 w-3" />}
+                      {d.visibility}
+                    </span>
+                  </div>
+                  <p className="mt-1 text-stone-500">
+                    {d.category} · {d.docDate} · <code className="text-[11px]">{d.fileName}</code>
+                  </p>
+                  <p className="mt-2 text-stone-600">{d.notes}</p>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {/* LOCAL FAMILY INSIGHTS ASSISTANT */}
+        {tab === 'insights' && (
+          <div className="animate-fade-up mx-auto max-w-3xl space-y-5">
+            <div className="rounded-2xl border border-amber-200 bg-amber-50/70 p-5">
+              <div className="flex items-center gap-2 text-sm font-bold text-amber-950">
+                <Sparkles className="h-4 w-4 text-amber-700" />
+                OpenFamily Insights (Local Tool-Calling Preview)
+              </div>
+              <p className="mt-1 text-xs leading-relaxed text-amber-900">
+                This sandbox runs a <strong>transparent, deterministic query router</strong>{' '}
+                over the sample family state—respecting your active{' '}
+                <strong>{roleView}</strong> permissions—with zero external LLM
+                cost. In production, the same tool interface connects to Amazon
+                Bedrock with strict server-side authorization.
+              </p>
+            </div>
+
+            <div className="flex flex-wrap gap-2">
+              {SAMPLE_PROMPTS.map((p) => (
+                <button
+                  key={p}
+                  type="button"
+                  onClick={() => runInsightQuery(p)}
+                  className="rounded-full border border-stone-300 bg-white px-3.5 py-1.5 text-xs font-medium text-stone-700 hover:border-amber-400 hover:bg-amber-50"
+                >
+                  {p}
                 </button>
               ))}
             </div>
-          </div>
 
-          <div className="space-y-4">
-            {visibleMilestones.map((item) => (
-              <article
-                key={item.id}
-                className="rounded-2xl border border-stone-200 bg-white p-6 shadow-xs"
-              >
-                <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-stone-500">
-                  <span className="font-medium text-amber-800">
-                    {item.category} · {item.date}
-                  </span>
-                  <span className="inline-flex items-center gap-1">
-                    <MapPin className="h-3.5 w-3.5" />
-                    {item.location}
-                  </span>
-                </div>
-                <h3 className="mt-2 text-lg font-semibold text-stone-900">
-                  {item.title}
-                </h3>
-                <p className="mt-2 text-sm leading-relaxed text-stone-600">
-                  {item.story}
-                </p>
-                <p className="mt-3 text-xs text-stone-400">
-                  Shared by {item.author}
-                </p>
-              </article>
-            ))}
-          </div>
-        </section>
-
-        <aside className="space-y-5">
-          <div className="rounded-2xl border border-stone-200 bg-white p-5">
-            <div className="flex items-center gap-2 text-sm font-semibold text-stone-900">
-              <Users className="h-4 w-4 text-amber-700" />
-              Family Members &amp; Roles
-            </div>
-            <ul className="mt-4 space-y-3">
-              {DEMO_FAMILY.members.map((m) => (
-                <li
-                  key={m.name}
-                  className="flex items-center justify-between text-sm"
+            <div className="space-y-3 rounded-2xl border border-stone-200 bg-white p-5">
+              {chatHistory.map((msg, i) => (
+                <div
+                  key={i}
+                  className={`rounded-2xl px-4 py-3 text-xs leading-relaxed ${
+                    msg.role === 'user'
+                      ? 'ml-auto max-w-[85%] bg-[#1C2520] text-white'
+                      : 'mr-auto max-w-[90%] bg-stone-100 text-stone-800'
+                  }`}
                 >
-                  <div className="flex items-center gap-2.5">
-                    <span className="flex h-8 w-8 items-center justify-center rounded-full bg-amber-100 text-xs font-semibold text-amber-900">
-                      {m.initials}
+                  {msg.tool && (
+                    <span className="mb-1 inline-block rounded bg-white px-2 py-0.5 font-mono text-[10px] font-semibold text-amber-800 ring-1 ring-amber-200">
+                      tool: {msg.tool}()
                     </span>
-                    <span className="font-medium text-stone-800">{m.name}</span>
-                  </div>
-                  <span className="rounded-md bg-stone-100 px-2 py-0.5 text-xs text-stone-600">
-                    {m.role}
-                  </span>
-                </li>
+                  )}
+                  <p>{msg.text}</p>
+                </div>
               ))}
-            </ul>
-          </div>
 
-          <div className="rounded-2xl border border-stone-200 bg-white p-5">
-            <div className="flex items-center gap-2 text-sm font-semibold text-stone-900">
-              <Home className="h-4 w-4 text-amber-700" />
-              Roadmap Modules
+              <form
+                onSubmit={(e) => {
+                  e.preventDefault()
+                  runInsightQuery(question)
+                }}
+                className="mt-3 flex gap-2 border-t border-stone-100 pt-3"
+              >
+                <input
+                  value={question}
+                  onChange={(e) => setQuestion(e.target.value)}
+                  placeholder="Ask about groceries, renewals, pending tasks, or memories..."
+                  className="flex-1 rounded-xl border border-stone-300 px-3.5 py-2 text-xs"
+                />
+                <button
+                  type="submit"
+                  className="inline-flex items-center gap-1.5 rounded-xl bg-amber-700 px-4 py-2 text-xs font-semibold text-white hover:bg-amber-800"
+                >
+                  <Send className="h-3.5 w-3.5" />
+                  Ask
+                </button>
+              </form>
             </div>
-            <ul className="mt-3 space-y-2.5 text-xs text-stone-600">
-              <li className="flex items-center gap-2">
-                <Wallet className="h-4 w-4 text-emerald-700" />
-                Our Finances &amp; Insurance (Phase 2–3 Live)
-              </li>
-              <li className="flex items-center gap-2">
-                <Calendar className="h-4 w-4 text-stone-400" />
-                Our Calendar &amp; Reminders (Phase 4)
-              </li>
-              <li className="flex items-center gap-2">
-                <FolderLock className="h-4 w-4 text-stone-400" />
-                Our Vault Private S3 Storage (Phase 5)
-              </li>
-              <li className="flex items-center gap-2">
-                <CheckSquare className="h-4 w-4 text-stone-400" />
-                Home Tasks &amp; Our Space (Phase 6)
-              </li>
-              <li className="flex items-center gap-2">
-                <Sparkles className="h-4 w-4 text-stone-400" />
-                OpenFamily Intelligence on Bedrock (Phase 7)
-              </li>
-            </ul>
           </div>
-
-          <div className="rounded-2xl border border-emerald-200 bg-emerald-50/70 p-5 text-xs text-emerald-950">
-            <div className="flex items-center gap-2 font-semibold">
-              <Shield className="h-4 w-4 text-emerald-700" />
-              Phase 1–3 Live Backend
-            </div>
-            <p className="mt-1.5 leading-relaxed">
-              Sign in to create your own private family, assign roles, issue
-              hashed single-use invitations, and manage expenses, budgets,
-              savings goals, bills, and insurance policies backed by Amplify
-              Gen 3 PostgreSQL RLS.
-            </p>
-          </div>
-        </aside>
+        )}
       </main>
     </div>
   )
