@@ -11,6 +11,7 @@ import {
   KeyRound,
   Lock,
   MapPin,
+  MessageCircle,
   ShieldCheck,
   Sparkles,
   Users,
@@ -28,11 +29,21 @@ const MODULES = [
     name: 'Our Journey',
     tag: 'Signature · Live',
     description:
-      'A living editorial family timeline with milestones, albums, stories, search, category filters, and print-ready Keepsake Story mode.',
+      'A living editorial family timeline with milestones, albums, guided reflection prompts, search, filters, and print-ready Keepsake Story mode.',
     icon: BookHeart,
     highlight: true,
     accent: 'bg-amber-700 text-white',
     pill: 'bg-amber-200/80 text-amber-950',
+  },
+  {
+    name: 'Family Chat',
+    tag: 'New · Live',
+    description:
+      'WhatsApp-style private family group chat with 5-second auto-sync, quick replies, emoji bar, read-only viewer role, and 1-click Save to Our Journey.',
+    icon: MessageCircle,
+    highlight: false,
+    accent: 'bg-emerald-700 text-white',
+    pill: 'bg-emerald-100 text-emerald-900',
   },
   {
     name: 'Our Home',
@@ -189,7 +200,7 @@ export function LandingView({
             <div className="animate-fade-up lg:col-span-7">
               <div className="mb-5 inline-flex items-center gap-2 rounded-full border border-amber-300/80 bg-white px-3.5 py-1.5 text-xs font-semibold text-amber-900 shadow-xs">
                 <Sparkles className="h-3.5 w-3.5 text-amber-700" />
-                Personal Expression · All 6 Core Modules Live
+                Personal Expression · All 7 Core Modules Live
               </div>
 
               <h1 className="font-display text-4xl font-semibold leading-[1.12] tracking-tight text-[#1C2520] sm:text-5xl lg:text-6xl">
@@ -325,7 +336,7 @@ export function LandingView({
                     className="flex w-full items-center justify-center gap-1.5 rounded-xl border border-amber-300 bg-amber-50/80 py-2.5 text-xs font-semibold text-amber-950 transition hover:bg-amber-100"
                   >
                     <Heart className="h-3.5 w-3.5 text-amber-700" />
-                    Try adding a memory, checking budgets &amp; more
+                    Try Family Chat, Smart Capture, budgets &amp; more
                   </button>
                 </div>
               </div>
@@ -341,7 +352,7 @@ export function LandingView({
                 Complete Family Operating System
               </p>
               <h2 className="font-display mt-1 text-3xl font-semibold text-[#1C2520]">
-                Six integrated modules, one private home
+                Seven integrated modules, one private home
               </h2>
             </div>
             <button
@@ -349,7 +360,7 @@ export function LandingView({
               onClick={onOpenDemo}
               className="inline-flex items-center gap-1.5 text-xs font-semibold text-amber-800 hover:text-amber-950"
             >
-              Experience all 6 in demo mode
+              Experience all 7 in demo mode
               <ArrowRight className="h-3.5 w-3.5" />
             </button>
           </div>
@@ -505,6 +516,17 @@ export function LandingView({
                 </tr>
                 <tr>
                   <td className="px-5 py-3 font-medium text-stone-900">
+                    Private Family Chat → Save to Journey
+                  </td>
+                  <td className="bg-amber-50/40 px-5 py-3 font-semibold text-emerald-800">
+                    ✓ RLS Group + 1-click Save
+                  </td>
+                  <td className="px-5 py-3">Event chat only</td>
+                  <td className="px-5 py-3">Comments only</td>
+                  <td className="px-5 py-3">✗ No</td>
+                </tr>
+                <tr>
+                  <td className="px-5 py-3 font-medium text-stone-900">
                     First 48 Hours Emergency Readiness
                   </td>
                   <td className="bg-amber-50/40 px-5 py-3 font-semibold text-emerald-800">
@@ -549,10 +571,10 @@ export function LandingView({
               Step inside The Rivera-Chen Family
             </h2>
             <p className="mx-auto mt-3 max-w-xl text-sm leading-relaxed text-stone-300">
-              Explore the interactive demo with zero sign-up—add memories to Our
-              Journey, view spending &amp; insurance cover charts, check off
-              groceries, inspect private Vault records, and ask our local Family
-              Insight helper a question.
+              Explore the interactive demo with zero sign-up—chat in Family
+              Chat, add memories to Our Journey, use Smart Capture, view
+              spending &amp; insurance cover charts, inspect the First 48 Hours
+              Emergency Playbook, and ask our local Family Insights helper.
             </p>
             <div className="mt-7 flex flex-wrap items-center justify-center gap-3">
               <button
