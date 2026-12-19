@@ -4,10 +4,12 @@
 
 OpenFamily is an AI-powered shared digital home for couples and families. It brings family organization, financial awareness, protection planning, communication, and memories into one secure, collaborative experience.
 
-> **Build status:** Phase 1–3 implemented and deployed to AWS Amplify (`us-west-2`)
+> **Build status:** Core modules implemented and deployed to AWS Amplify Gen 3 production (`us-west-2`, deployment `16zilycppe`, 9 migrations applied)  
+> **Live URL:** https://openfamily.amplify.app  
+> **Preview URL:** https://preview-slnx--openfamily.amplify.app  
 > **AWS account:** Existing account  
 > **AWS application region:** `us-west-2` (US West – Oregon)  
-> **Hosting and backend:** AWS Amplify  
+> **Hosting and backend:** AWS Amplify Gen 3 (static Vite frontend + Node API via `@aws-amplifygen3/adapter-nodejs`)  
 > **Primary audience:** Couples first; extensible to families  
 > **Hackathon category:** Personal Expression
 
@@ -153,12 +155,12 @@ Make this module emotionally engaging and easy to use. It should be represented 
 - Choose dates and number formatting separately. These preferences stay in the browser. They do not change the value or currency of financial records.
 - At creation, a family chooses USD, INR, EUR or GBP for all its members. The currency is fixed at creation; existing families and the sample demo use USD. Smart Capture accepts the matching symbol or code and does not perform currency conversion.
 
-### 3.8 Our Space — communication
+### 3.8 Our Space & Family Chat — communication
 
 - Shared notes and announcements.
-- Family updates and conversations.
+- WhatsApp-style **Family Chat** with RLS-synced messages, quick replies, and save-to-journey.
+- In-app notifications for family activity.
 - Private and shared content visibility.
-- Future extension: realtime chat and notifications.
 
 ### 3.9 OpenFamily Intelligence — AI assistant
 
@@ -302,8 +304,8 @@ For insurance, distinguish the policyholder from covered members. A family polic
 | Hosting | AWS Amplify |
 | Backend | Amplify-managed backend |
 | Frontend | React + TypeScript + Vite |
-| UI | Tailwind CSS, shadcn/ui, Lucide |
-| Charts | Recharts where useful |
+| UI | Tailwind CSS, Lucide |
+| Charts | CSS-based progress and summary visualizations |
 | Authentication | Current Amplify-supported authentication |
 | Data | Current Amplify-managed data/backend approach |
 | File storage | Optional private S3 up to 20 MiB per file, plus legacy PostgreSQL attachments |
@@ -384,19 +386,27 @@ Do not implement full finance, insurance, calendar, memory uploads, chat, or Bed
 
 ```bash
 npm install
+npm test
 npm run lint
 npm run build
+npm run build:amplify   # packages dist/ + server/index.mjs into .amplify/
 
 # Option A: run against the local Amplify Gen 3 stack (requires Docker)
 aws amplifygen3 local run
 # If Windows reserves port 54323, use: aws amplifygen3 local run --gui-port 15432
-# Second terminal, Node 24: creates synthetic local accounts and a family, retained for inspection.
-npm run test:family-local
-# In a second terminal, point the test script at the local endpoint and key
+# Apply migrations if needed:
+aws amplifygen3 local migration apply
+
+# Second terminal, Node 24:
+npm run test:family-local   # synthetic local accounts, family creation, writing desk checks
+npm run test:vault-local    # Vault transfer tests using Moto S3 emulator (see docs/VAULT-S3.md)
+
+# Point the RLS suites at the local endpoint and key
 export AMPLIFY_BACKEND_URL=http://localhost:3001
 export AMPLIFY_BACKEND_PUBLISHABLE_KEY=hpk_v1.local
 export TEST_USER_PASSWORD='choose-a-throwaway-test-password'
 npm run test:rls
+node scripts/test-modules-rls.mjs
 aws amplifygen3 local stop
 
 # Option B: run RLS tests against the deployed preview backend
@@ -408,22 +418,27 @@ npm run test:rls
 aws amplifygen3 deploy -e preview --profile tecfaro --region us-west-2
 ```
 
+For feature-specific setup and verification, see:
+- [Private Vault S3 setup](docs/VAULT-S3.md)
+- [Storytelling Writing desk setup](docs/STORYTELLING.md)
+- [Next-phase mobile & offline plan](docs/NEXT-PHASE.md)
+
 Never commit `.env*`, `.secrets/`, `amplify.local.json`, `docs/proof-private/`, or test credentials. Only `AMPLIFY_BACKEND_URL` and `AMPLIFY_BACKEND_PUBLISHABLE_KEY` are safe to inline into the browser bundle, and neither is stored in the repository.
 
-## 8. Suggested delivery roadmap
+## 8. Delivery roadmap
 
 See the [next-phase plan](docs/NEXT-PHASE.md) for the installable mobile app, offline privacy requirements and release checks.
 
 | Phase | Scope | Status |
 |---|---|---|
 | Phase 1 | Foundation, authentication, family onboarding, secure dashboard | Delivered |
-| Phase 2 | Expenses, budgets, savings goals, recurring bills | Delivered |
+| Phase 2 | Expenses, budgets, savings goals, recurring bills, partner split | Delivered |
 | Phase 3 | Insurance portfolio and policy renewal tracking | Delivered |
-| Phase 4 | Calendar, events, reminders | Planned |
-| Phase 5 | Our Journey, milestones, photos, albums, private S3 storage | Planned |
-| Phase 6 | Tasks, grocery lists, family space | Planned |
-| Phase 7 | Bedrock writing drafts and on-device templates; broader assistant tools remain planned | Implemented locally; cloud inference unverified |
-| Phase 8 | Security hardening, accessibility, performance, demo readiness | Planned |
+| Phase 4 | Calendar, events, in-app reminders | Delivered |
+| Phase 5 | Our Journey, milestones, albums, time capsules, yearbook, optional private S3 Vault | Delivered |
+| Phase 6 | Tasks, grocery lists, Our Space, Family Chat, notifications | Delivered |
+| Phase 7 | Writing desk (local templates + optional Bedrock Converse); broader assistant tools remain planned | Implemented & deployed (cloud Bedrock inference optional/unverified) |
+| Phase 8 | Security hardening, accessibility, performance, demo readiness | In progress (interactive demo live; video & Builder Center article pending) |
 
 Prioritize a complete, coherent user journey over partially implemented modules.
 
