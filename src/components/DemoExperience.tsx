@@ -3,6 +3,7 @@ import {
   ArrowLeft,
   BookHeart,
   Calendar,
+  CheckCircle2,
   CheckSquare,
   Eye,
   FolderLock,
@@ -22,13 +23,16 @@ import {
   Square,
   Users,
   Wallet,
+  Wand2,
 } from 'lucide-react'
 import {
   DEMO_FAMILY,
+  type DemoEvent,
   type DemoExpense,
   type DemoMilestone,
   type DemoTask,
 } from '../data/demoFamily'
+import { parseSmartCapture, type CaptureDraft } from '../lib/smartCapture'
 
 interface DemoExperienceProps {
   onBack: () => void
@@ -60,6 +64,34 @@ const SAMPLE_PROMPTS = [
   'Show memories from our road trip',
 ]
 
+const MEMORY_PROMPTS = [
+  {
+    label: 'A tradition we love',
+    category: 'Tradition' as const,
+    title: 'A Sunday Tradition Worth Keeping',
+    story: 'What small weekly ritual brings our family closest together right now?',
+  },
+  {
+    label: 'Funniest moment',
+    category: 'Family Story' as const,
+    title: 'The Dinner-Table Laugh We Won’t Forget',
+    story: 'Capture the exact quote or mishap that had everyone laughing.',
+  },
+  {
+    label: 'Proud milestone',
+    category: 'Milestone' as const,
+    title: 'A Chapter We Reached Together',
+    story: 'Describe what changed, who helped, and how it felt in the moment.',
+  },
+]
+
+const CAPTURE_EXAMPLES = [
+  'Bought groceries for $84.50 at farmers market',
+  'Dentist appointment on 2027-01-12 at 3:30 PM',
+  'Pick up oat milk, sourdough bread, and apples',
+  'Memory: First snow day in the backyard at Portland',
+]
+
 export function DemoExperience({ onBack, onSignIn }: DemoExperienceProps) {
   const [tab, setTab] = useState<DemoTab>('journey')
   const [roleView, setRoleView] = useState<RoleView>('family_admin')
@@ -84,10 +116,16 @@ export function DemoExperience({ onBack, onSignIn }: DemoExperienceProps) {
   const [expAmount, setExpAmount] = useState('')
 
   const [tasks, setTasks] = useState<DemoTask[]>(DEMO_FAMILY.tasks)
+  const [events, setEvents] = useState<DemoEvent[]>(DEMO_FAMILY.events)
   const [newTaskTitle, setNewTaskTitle] = useState('')
   const [newTaskType, setNewTaskType] = useState<'task' | 'grocery'>('grocery')
 
   const [vaultFilter, setVaultFilter] = useState('All')
+
+  // Smart Capture state (confirm-before-save)
+  const [captureInput, setCaptureInput] = useState('')
+  const [captureDraft, setCaptureDraft] = useState<CaptureDraft | null>(null)
+  const [captureSavedMsg, setCaptureSavedMsg] = useState<string | null>(null)
 
   // Local deterministic family insight helper
   const [question, setQuestion] = useState('')
@@ -131,10 +169,10 @@ export function DemoExperience({ onBack, onSignIn }: DemoExperienceProps) {
 
   const visibleEvents = useMemo(
     () =>
-      DEMO_FAMILY.events.filter(
+      events.filter(
         (e) => roleView !== 'viewer' || e.visibility === 'SHARED',
       ),
-    [roleView],
+    [events, roleView],
   )
 
   const visibleDocuments = useMemo(
@@ -203,6 +241,72 @@ export function DemoExperience({ onBack, onSignIn }: DemoExperienceProps) {
     ])
     setExpTitle('')
     setExpAmount('')
+  }
+
+  function handleConfirmCapture() {
+    if (!captureDraft) return
+    if (captureDraft.kind === 'expense') {
+      setExpenses((prev) => [
+        {
+          id: `e-${Date.now()}`,
+          title: captureDraft.title,
+          category: captureDraft.category,
+          amount: captureDraft.amount,
+          paidBy: 'Elena Rivera',
+          date: new Date().toISOString().slice(0, 10),
+          visibility: 'SHARED',
+        },
+        ...prev,
+      ])
+      setCaptureSavedMsg(`Saved expense "${captureDraft.title}" (${usd.format(captureDraft.amount)}) to Finances.`)
+      setTab('finances')
+    } else if (captureDraft.kind === 'event') {
+      setEvents((prev) => [
+        {
+          id: `ev-${Date.now()}`,
+          title: captureDraft.title,
+          category: captureDraft.category,
+          date: captureDraft.date,
+          time: captureDraft.time,
+          visibility: 'SHARED',
+        },
+        ...prev,
+      ])
+      setCaptureSavedMsg(`Added event "${captureDraft.title}" (${captureDraft.date}) to Calendar.`)
+      setTab('calendar')
+    } else if (captureDraft.kind === 'grocery') {
+      const added: DemoTask[] = captureDraft.items.map((item, idx) => ({
+        id: `t-${Date.now()}-${idx}`,
+        title: item,
+        listType: 'grocery',
+        completed: false,
+        assignee: 'Elena Rivera',
+      }))
+      setTasks((prev) => [...added, ...prev])
+      setCaptureSavedMsg(`Added ${added.length} grocery item(s) to Home Tasks.`)
+      setTab('calendar')
+    } else {
+      setMilestones((prev) => [
+        {
+          id: `m-${Date.now()}`,
+          albumId: DEMO_FAMILY.albums[0].id,
+          date: new Date().toISOString().slice(0, 10),
+          title: captureDraft.title,
+          category: captureDraft.category,
+          story: captureDraft.story,
+          author: 'Elena Rivera',
+          location: captureDraft.location,
+          visibility: 'SHARED',
+          likes: 1,
+          emoji: '✨',
+        },
+        ...prev,
+      ])
+      setCaptureSavedMsg(`Added memory "${captureDraft.title}" to Our Journey.`)
+      setTab('journey')
+    }
+    setCaptureDraft(null)
+    setCaptureInput('')
   }
 
   function handleAddTask(e: FormEvent) {
@@ -391,6 +495,89 @@ export function DemoExperience({ onBack, onSignIn }: DemoExperienceProps) {
           </div>
         )}
 
+        {canWrite && (
+          <div className="no-print rounded-2xl border border-amber-200/90 bg-white p-4 shadow-xs">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-2 text-xs font-bold text-[#1C2520]">
+                <Wand2 className="h-4 w-4 text-amber-700" />
+                Smart Capture — Paste once, confirm before saving
+                <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-semibold text-amber-900">
+                  Solves Manual Entry Burden
+                </span>
+              </div>
+              <div className="flex flex-wrap gap-1.5">
+                {CAPTURE_EXAMPLES.map((ex) => (
+                  <button
+                    key={ex}
+                    type="button"
+                    onClick={() => {
+                      setCaptureInput(ex)
+                      setCaptureDraft(parseSmartCapture(ex))
+                      setCaptureSavedMsg(null)
+                    }}
+                    className="rounded-full bg-stone-100 px-2.5 py-0.5 text-[10px] font-medium text-stone-600 transition hover:bg-amber-100 hover:text-amber-950"
+                  >
+                    Try: {ex.slice(0, 22)}...
+                  </button>
+                ))}
+              </div>
+            </div>
+            <form
+              onSubmit={(e) => {
+                e.preventDefault()
+                setCaptureDraft(parseSmartCapture(captureInput))
+                setCaptureSavedMsg(null)
+              }}
+              className="mt-2.5 flex flex-wrap gap-2"
+            >
+              <input
+                value={captureInput}
+                onChange={(e) => setCaptureInput(e.target.value)}
+                placeholder='Paste a receipt, school email, grocery text, or "Memory: ..."'
+                className="min-w-[220px] flex-1 rounded-xl border border-stone-300 px-3.5 py-2 text-xs"
+              />
+              <button
+                type="submit"
+                className="rounded-xl bg-[#1C2520] px-4 py-2 text-xs font-semibold text-white hover:bg-stone-800"
+              >
+                Parse Draft
+              </button>
+            </form>
+
+            {captureDraft && (
+              <div className="mt-3 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-emerald-200 bg-emerald-50/70 px-4 py-2.5 text-xs text-emerald-950">
+                <span>
+                  <strong className="uppercase">{captureDraft.kind}</strong> ·{' '}
+                  {captureDraft.summary}
+                </span>
+                <div className="flex gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setCaptureDraft(null)}
+                    className="rounded-lg border border-emerald-300 bg-white px-2.5 py-1 text-[11px] font-semibold text-emerald-900"
+                  >
+                    Discard
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleConfirmCapture}
+                    className="rounded-lg bg-emerald-800 px-3 py-1 text-[11px] font-semibold text-white hover:bg-emerald-900"
+                  >
+                    Confirm &amp; Save
+                  </button>
+                </div>
+              </div>
+            )}
+
+            {captureSavedMsg && (
+              <p className="mt-2 inline-flex items-center gap-1.5 text-xs font-medium text-emerald-800">
+                <CheckCircle2 className="h-3.5 w-3.5" />
+                {captureSavedMsg}
+              </p>
+            )}
+          </div>
+        )}
+
         {/* OUR HOME */}
         {tab === 'home' && (
           <div className="animate-fade-up grid gap-6 lg:grid-cols-3">
@@ -573,6 +760,25 @@ export function DemoExperience({ onBack, onSignIn }: DemoExperienceProps) {
                 <h3 className="text-sm font-bold text-stone-900">
                   Add a Chapter to Our Journey
                 </h3>
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <span className="text-[11px] font-medium text-stone-500">
+                    Need a spark?
+                  </span>
+                  {MEMORY_PROMPTS.map((p) => (
+                    <button
+                      key={p.label}
+                      type="button"
+                      onClick={() => {
+                        setMemCategory(p.category)
+                        setMemTitle(p.title)
+                        setMemStory(p.story)
+                      }}
+                      className="rounded-full border border-amber-200 bg-amber-50 px-2.5 py-0.5 text-[11px] font-medium text-amber-900 hover:bg-amber-100"
+                    >
+                      {p.label}
+                    </button>
+                  ))}
+                </div>
                 <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
                   <input
                     required
@@ -1047,6 +1253,74 @@ export function DemoExperience({ onBack, onSignIn }: DemoExperienceProps) {
         {/* OUR VAULT */}
         {tab === 'vault' && (
           <div className="animate-fade-up space-y-5">
+            {/* Family Readiness & First 48 Hours Emergency Binder */}
+            <div className="rounded-3xl border border-emerald-200 bg-gradient-to-br from-emerald-50/90 via-white to-amber-50/40 p-6">
+              <div className="flex flex-wrap items-start justify-between gap-4">
+                <div>
+                  <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-100 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-900">
+                    <ShieldCheck className="h-3.5 w-3.5" />
+                    First 48 Hours · Emergency Readiness Binder
+                  </span>
+                  <h2 className="font-display mt-2 text-2xl font-semibold text-[#1C2520]">
+                    If the primary organizer is unavailable
+                  </h2>
+                  <p className="mt-1 max-w-2xl text-xs text-stone-600">
+                    Static PDF binders go stale and single-partner apps create a
+                    keyholder gap. This live playbook stays synced to your
+                    family’s active policies, members, and shared Vault records.
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => window.print()}
+                  className="no-print inline-flex items-center gap-1.5 rounded-xl bg-[#1C2520] px-4 py-2 text-xs font-semibold text-white hover:bg-stone-800"
+                >
+                  <Printer className="h-3.5 w-3.5" />
+                  Print Emergency Playbook
+                </button>
+              </div>
+
+              <div className="mt-5 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+                <div className="rounded-2xl border border-emerald-200/80 bg-white p-4">
+                  <p className="text-[11px] font-medium text-stone-500">Readiness Score</p>
+                  <p className="font-display mt-1 text-2xl font-semibold text-emerald-800">
+                    {Math.round(
+                      ((Number(DEMO_FAMILY.members.length > 1) +
+                        Number(visiblePolicies.length > 0) +
+                        Number(visibleDocuments.some((d) => d.visibility === 'SHARED')) +
+                        Number(visiblePolicies.every((p) => p.daysUntilRenewal > 7))) /
+                        4) *
+                        100,
+                    )}
+                    %
+                  </p>
+                  <p className="mt-1 text-[10px] text-stone-500">
+                    Computed from live visible records
+                  </p>
+                </div>
+                <div className="rounded-2xl border border-stone-200 bg-white p-4 text-xs">
+                  <p className="font-bold text-stone-900">1. Who to Call First</p>
+                  <p className="mt-1 text-stone-600">
+                    Evergreen Health Cashless Helpline · NorthStar Home Claims ·
+                    Elena’s co-admin backup.
+                  </p>
+                </div>
+                <div className="rounded-2xl border border-stone-200 bg-white p-4 text-xs">
+                  <p className="font-bold text-stone-900">2. Key Coverage Snapshot</p>
+                  <p className="mt-1 text-stone-600">
+                    Life: {lifeCover > 0 ? usd.format(lifeCover) : 'Restricted (RLS)'} ·
+                    Health: {usd.format(healthCover)} (kept separate).
+                  </p>
+                </div>
+                <div className="rounded-2xl border border-stone-200 bg-white p-4 text-xs">
+                  <p className="font-bold text-stone-900">3. 6-Month Nominee Check</p>
+                  <p className="mt-1 text-emerald-800 font-medium">
+                    Next review scheduled: Jan 2027
+                  </p>
+                </div>
+              </div>
+            </div>
+
             <div className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-stone-200 bg-white p-6">
               <div className="flex items-start gap-3">
                 <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#1C2520] text-amber-300">

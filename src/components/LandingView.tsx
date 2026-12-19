@@ -452,6 +452,95 @@ export function LandingView({
           </div>
         </section>
 
+        {/* Competitive Edge Matrix */}
+        <section className="mx-auto max-w-6xl px-6 pt-16">
+          <div className="mb-6">
+            <p className="text-xs font-semibold uppercase tracking-widest text-amber-800">
+              Market Gap Filled
+            </p>
+            <h2 className="font-display mt-1 text-3xl font-semibold text-[#1C2520]">
+              Why OpenFamily exists
+            </h2>
+            <p className="mt-2 max-w-2xl text-sm text-stone-600">
+              Families shouldn’t need a paid calendar app, an ad-heavy photo
+              app, and a static spreadsheet just to stay connected and prepared.
+            </p>
+          </div>
+
+          <div className="overflow-x-auto rounded-2xl border border-stone-200 bg-white shadow-xs">
+            <table className="w-full min-w-[640px] border-collapse text-left text-xs">
+              <thead>
+                <tr className="border-b border-stone-200 bg-stone-50 text-stone-700">
+                  <th className="px-5 py-3.5 font-semibold">Capability</th>
+                  <th className="bg-amber-50/80 px-5 py-3.5 font-bold text-amber-950">
+                    OpenFamily
+                  </th>
+                  <th className="px-5 py-3.5 font-medium">Cozi / TimeTree</th>
+                  <th className="px-5 py-3.5 font-medium">Tinybeans / FamilyAlbum</th>
+                  <th className="px-5 py-3.5 font-medium">Static PDF Binders</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-stone-100 text-stone-600">
+                <tr>
+                  <td className="px-5 py-3 font-medium text-stone-900">
+                    Editorial Timeline &amp; Keepsake Print
+                  </td>
+                  <td className="bg-amber-50/40 px-5 py-3 font-semibold text-emerald-800">
+                    ✓ Included + Prompts
+                  </td>
+                  <td className="px-5 py-3">✗ No</td>
+                  <td className="px-5 py-3">Partial (ads / upload caps)</td>
+                  <td className="px-5 py-3">✗ No</td>
+                </tr>
+                <tr>
+                  <td className="px-5 py-3 font-medium text-stone-900">
+                    Smart Capture (Paste Text → Draft)
+                  </td>
+                  <td className="bg-amber-50/40 px-5 py-3 font-semibold text-emerald-800">
+                    ✓ Confirm-before-save
+                  </td>
+                  <td className="px-5 py-3">✗ Manual entry</td>
+                  <td className="px-5 py-3">✗ Manual entry</td>
+                  <td className="px-5 py-3">✗ Manual entry</td>
+                </tr>
+                <tr>
+                  <td className="px-5 py-3 font-medium text-stone-900">
+                    First 48 Hours Emergency Readiness
+                  </td>
+                  <td className="bg-amber-50/40 px-5 py-3 font-semibold text-emerald-800">
+                    ✓ Live Score + Playbook
+                  </td>
+                  <td className="px-5 py-3">✗ No</td>
+                  <td className="px-5 py-3">✗ No</td>
+                  <td className="px-5 py-3">Static / goes stale</td>
+                </tr>
+                <tr>
+                  <td className="px-5 py-3 font-medium text-stone-900">
+                    DB-Enforced Record Privacy (RLS)
+                  </td>
+                  <td className="bg-amber-50/40 px-5 py-3 font-semibold text-emerald-800">
+                    ✓ PRIVATE / SHARED / SELECTED
+                  </td>
+                  <td className="px-5 py-3">Basic sharing</td>
+                  <td className="px-5 py-3">Invite-only feed</td>
+                  <td className="px-5 py-3">File-level only</td>
+                </tr>
+                <tr>
+                  <td className="px-5 py-3 font-medium text-stone-900">
+                    Pricing / Ads / Ownership
+                  </td>
+                  <td className="bg-amber-50/40 px-5 py-3 font-semibold text-emerald-800">
+                    ✓ Open Source · No Ads
+                  </td>
+                  <td className="px-5 py-3">Ads / $39–$80/yr</td>
+                  <td className="px-5 py-3">Ads / paid tiers</td>
+                  <td className="px-5 py-3">Manual upkeep</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </section>
+
         {/* Bottom CTA */}
         <section className="mx-auto max-w-6xl px-6 py-16 text-center">
           <div className="rounded-3xl bg-gradient-to-br from-[#1C2520] via-stone-900 to-amber-950 px-6 py-14 text-white shadow-xl">
