@@ -3,6 +3,7 @@ import {
   ArrowLeft,
   BookHeart,
   Calendar,
+  CheckCheck,
   CheckCircle2,
   CheckSquare,
   Eye,
@@ -11,6 +12,7 @@ import {
   Home,
   Lock,
   MapPin,
+  MessageCircle,
   MessageSquareHeart,
   PiggyBank,
   Plus,
@@ -19,6 +21,7 @@ import {
   Send,
   Shield,
   ShieldCheck,
+  Smile,
   Sparkles,
   Square,
   Users,
@@ -39,7 +42,7 @@ interface DemoExperienceProps {
   onSignIn: () => void
 }
 
-type DemoTab = 'home' | 'journey' | 'finances' | 'calendar' | 'vault' | 'insights'
+type DemoTab = 'home' | 'journey' | 'chat' | 'finances' | 'calendar' | 'vault' | 'insights'
 type RoleView = 'family_admin' | 'viewer'
 
 const usd = new Intl.NumberFormat('en-US', {
@@ -126,6 +129,39 @@ export function DemoExperience({ onBack, onSignIn }: DemoExperienceProps) {
   const [captureInput, setCaptureInput] = useState('')
   const [captureDraft, setCaptureDraft] = useState<CaptureDraft | null>(null)
   const [captureSavedMsg, setCaptureSavedMsg] = useState<string | null>(null)
+
+  // WhatsApp-style Family Chat state
+  const [familyChat, setFamilyChat] = useState([
+    {
+      id: 'c1',
+      sender: 'Marcus Chen',
+      initials: 'MC',
+      color: 'text-emerald-800',
+      mine: false,
+      time: '6:12 PM',
+      text: 'Just left the farmers market! Picked up Honeycrisp apples and fresh rosemary for Sunday dinner.',
+    },
+    {
+      id: 'c2',
+      sender: 'Nora Rivera',
+      initials: 'NR',
+      color: 'text-sky-800',
+      mine: false,
+      time: '6:15 PM',
+      text: 'Can’t wait! Should I bring the handwritten apple galette recipe card too?',
+    },
+    {
+      id: 'c3',
+      sender: 'Elena Rivera',
+      initials: 'ER',
+      color: 'text-amber-800',
+      mine: true,
+      time: '6:18 PM',
+      text: 'Yes please! I’ll scan it straight into Grandma’s Sunday Recipe Book album in Our Journey.',
+    },
+  ])
+  const [chatDraft, setChatDraft] = useState('')
+  const [showChatEmojis, setShowChatEmojis] = useState(false)
 
   // Local deterministic family insight helper
   const [question, setQuestion] = useState('')
@@ -382,6 +418,7 @@ export function DemoExperience({ onBack, onSignIn }: DemoExperienceProps) {
   const NAV_ITEMS: { id: DemoTab; label: string; icon: typeof Home }[] = [
     { id: 'home', label: 'Our Home', icon: Home },
     { id: 'journey', label: 'Our Journey', icon: BookHeart },
+    { id: 'chat', label: 'Family Chat', icon: MessageCircle },
     { id: 'finances', label: 'Finances & Insurance', icon: Wallet },
     { id: 'calendar', label: 'Calendar & Tasks', icon: Calendar },
     { id: 'vault', label: 'Our Vault', icon: FolderLock },
@@ -1379,6 +1416,201 @@ export function DemoExperience({ onBack, onSignIn }: DemoExperienceProps) {
                 </div>
               ))}
             </div>
+          </div>
+        )}
+
+        {/* WHATSAPP-STYLE FAMILY CHAT */}
+        {tab === 'chat' && (
+          <div className="animate-fade-up mx-auto flex h-[560px] max-w-4xl flex-col overflow-hidden rounded-3xl border border-stone-200 bg-white shadow-md">
+            <div className="flex items-center justify-between gap-3 bg-[#1C2520] px-5 py-3.5 text-white">
+              <div className="flex items-center gap-3">
+                <div className="flex h-10 w-10 items-center justify-center rounded-full bg-amber-600 text-xs font-bold text-white">
+                  RC
+                </div>
+                <div>
+                  <h2 className="text-sm font-bold leading-tight">
+                    {DEMO_FAMILY.name} — Family Chat
+                  </h2>
+                  <p className="text-[11px] text-emerald-200/90">
+                    Elena, Marcus, Nora · Private RLS Group · Tip: save any message to Our Journey
+                  </p>
+                </div>
+              </div>
+              <span className="hidden items-center gap-1 rounded-full bg-white/10 px-2.5 py-1 text-[10px] font-medium text-emerald-200 sm:inline-flex">
+                <ShieldCheck className="h-3.5 w-3.5" />
+                Protected
+              </span>
+            </div>
+
+            <div className="bg-heirloom-grid flex-1 space-y-3 overflow-y-auto bg-[#F4EFE6] px-4 py-5 sm:px-6">
+              <div className="mx-auto max-w-md rounded-xl border border-amber-200/80 bg-amber-50/90 px-3 py-1.5 text-center text-[11px] text-amber-950 shadow-xs">
+                <Lock className="mr-1 inline h-3 w-3 text-amber-700" />
+                Today · Only active family members can see this conversation.
+              </div>
+
+              {familyChat.map((m) => (
+                <div
+                  key={m.id}
+                  className={`flex items-end gap-2 ${m.mine ? 'justify-end' : 'justify-start'}`}
+                >
+                  {!m.mine && (
+                    <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-white text-[10px] font-bold text-stone-700 shadow-xs ring-1 ring-stone-200">
+                      {m.initials}
+                    </span>
+                  )}
+                  <div
+                    className={`group relative max-w-[82%] rounded-2xl px-3.5 py-2 text-xs shadow-xs sm:max-w-[70%] ${
+                      m.mine
+                        ? 'rounded-br-sm bg-[#D9F2D9] text-stone-900'
+                        : 'rounded-bl-sm bg-white text-stone-900 ring-1 ring-stone-200/70'
+                    }`}
+                  >
+                    {!m.mine && (
+                      <p className={`mb-0.5 text-[11px] font-bold ${m.color}`}>
+                        {m.sender}
+                      </p>
+                    )}
+                    <p className="whitespace-pre-wrap leading-relaxed">{m.text}</p>
+                    <div className="mt-1 flex items-center justify-end gap-2 text-[10px] text-stone-500">
+                      {canWrite && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setMilestones((prev) => [
+                              {
+                                id: `m-${Date.now()}`,
+                                albumId: DEMO_FAMILY.albums[1].id,
+                                date: new Date().toISOString().slice(0, 10),
+                                title: `Quote from ${m.sender}`,
+                                category: 'Family Story',
+                                story: m.text,
+                                author: m.sender,
+                                location: 'Family Chat',
+                                visibility: 'SHARED',
+                                likes: 1,
+                                emoji: '💬',
+                              },
+                              ...prev,
+                            ])
+                            setCaptureSavedMsg(`Saved ${m.sender}’s message to Our Journey!`)
+                            setTab('journey')
+                          }}
+                          className="hidden rounded bg-amber-100 px-1.5 py-0.5 text-[10px] font-semibold text-amber-900 hover:bg-amber-200 group-hover:inline-flex"
+                        >
+                          Save to Journey
+                        </button>
+                      )}
+                      <span>{m.time}</span>
+                      {m.mine && <CheckCheck className="h-3.5 w-3.5 text-sky-600" />}
+                    </div>
+                  </div>
+                </div>
+              ))}
+            </div>
+
+            {canWrite ? (
+              <div className="border-t border-stone-200 bg-stone-50 px-4 py-3">
+                {showChatEmojis && (
+                  <div className="mb-2 flex flex-wrap gap-1.5 rounded-xl border border-stone-200 bg-white p-2">
+                    {['❤️', '😂', '👍', '🙏', '🎉', '🏡', '🍽️', '✨'].map((em) => (
+                      <button
+                        key={em}
+                        type="button"
+                        onClick={() => setChatDraft((d) => `${d}${em}`)}
+                        className="rounded-lg px-2 py-1 text-base hover:bg-amber-50"
+                      >
+                        {em}
+                      </button>
+                    ))}
+                  </div>
+                )}
+                <div className="mb-2 flex gap-1.5 overflow-x-auto pb-0.5">
+                  {[
+                    'On my way home!',
+                    'Need anything from the store?',
+                    'Dinner at 7:30 PM works!',
+                  ].map((q) => (
+                    <button
+                      key={q}
+                      type="button"
+                      onClick={() => {
+                        setFamilyChat((prev) => [
+                          ...prev,
+                          {
+                            id: `c-${Date.now()}`,
+                            sender: 'Elena Rivera',
+                            initials: 'ER',
+                            color: 'text-amber-800',
+                            mine: true,
+                            time: new Date().toLocaleTimeString([], {
+                              hour: 'numeric',
+                              minute: '2-digit',
+                            }),
+                            text: q,
+                          },
+                        ])
+                      }}
+                      className="shrink-0 rounded-full border border-stone-200 bg-white px-2.5 py-1 text-[11px] font-medium text-stone-600 hover:border-amber-300 hover:bg-amber-50"
+                    >
+                      {q}
+                    </button>
+                  ))}
+                </div>
+                <form
+                  onSubmit={(e) => {
+                    e.preventDefault()
+                    const text = chatDraft.trim()
+                    if (!text) return
+                    setFamilyChat((prev) => [
+                      ...prev,
+                      {
+                        id: `c-${Date.now()}`,
+                        sender: 'Elena Rivera',
+                        initials: 'ER',
+                        color: 'text-amber-800',
+                        mine: true,
+                        time: new Date().toLocaleTimeString([], {
+                          hour: 'numeric',
+                          minute: '2-digit',
+                        }),
+                        text,
+                      },
+                    ])
+                    setChatDraft('')
+                    setShowChatEmojis(false)
+                  }}
+                  className="flex items-center gap-2"
+                >
+                  <button
+                    type="button"
+                    onClick={() => setShowChatEmojis((v) => !v)}
+                    aria-label="Toggle emoji picker"
+                    className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-stone-300 bg-white text-stone-600 hover:bg-amber-50"
+                  >
+                    <Smile className="h-4 w-4" />
+                  </button>
+                  <input
+                    value={chatDraft}
+                    onChange={(e) => setChatDraft(e.target.value)}
+                    placeholder="Message your family..."
+                    className="h-10 flex-1 rounded-full border border-stone-300 bg-white px-4 text-xs focus:border-emerald-700 focus:outline-none"
+                  />
+                  <button
+                    type="submit"
+                    disabled={!chatDraft.trim()}
+                    aria-label="Send message"
+                    className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-emerald-800 text-white hover:bg-emerald-900 disabled:opacity-50"
+                  >
+                    <Send className="h-4 w-4" />
+                  </button>
+                </form>
+              </div>
+            ) : (
+              <div className="border-t border-stone-200 bg-stone-100 px-4 py-3 text-center text-xs text-stone-600">
+                <Lock className="mr-1 inline h-3.5 w-3.5 text-stone-500" />
+                Viewer mode — read-only chat access. Switch to Admin view to send messages.
+              </div>
+            )}
           </div>
         )}
 

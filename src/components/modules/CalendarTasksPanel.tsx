@@ -9,6 +9,7 @@ import {
   Trash2,
 } from 'lucide-react'
 import { getBackend } from '../../lib/backend'
+import { CHAT_NOTE_TITLE } from './FamilyChatPanel'
 import type {
   FamilyEvent,
   FamilyNote,
@@ -68,6 +69,7 @@ export function CalendarTasksPanel({
         .from('family_notes')
         .select('*')
         .eq('family_id', familyId)
+        .neq('title', CHAT_NOTE_TITLE)
         .order('created_at', { ascending: false }),
     ])
     if (eRes.error) onError(eRes.error.message)

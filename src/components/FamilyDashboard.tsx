@@ -8,6 +8,7 @@ import {
   FolderLock,
   Home,
   LogOut,
+  MessageCircle,
   Plus,
   Settings,
   Shield,
@@ -20,6 +21,7 @@ import {
 import { getBackend } from '../lib/backend'
 import { FinancesView } from './finances/FinancesView'
 import { CalendarTasksPanel } from './modules/CalendarTasksPanel'
+import { FamilyChatPanel } from './modules/FamilyChatPanel'
 import { JourneyPanel } from './modules/JourneyPanel'
 import { VaultPanel } from './modules/VaultPanel'
 import type {
@@ -56,7 +58,7 @@ export function FamilyDashboard({
   onSignedOut,
 }: FamilyDashboardProps) {
   const [tab, setTab] = useState<
-    'home' | 'journey' | 'finances' | 'calendar' | 'vault' | 'settings'
+    'home' | 'journey' | 'chat' | 'finances' | 'calendar' | 'vault' | 'settings'
   >('home')
   const [loading, setLoading] = useState(true)
   const [statusMessage, setStatusMessage] = useState<string | null>(null)
@@ -503,6 +505,19 @@ export function FamilyDashboard({
 
             <button
               type="button"
+              onClick={() => setTab('chat')}
+              className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-medium ${
+                tab === 'chat'
+                  ? 'bg-emerald-800 text-white'
+                  : 'text-stone-700 hover:bg-stone-100'
+              }`}
+            >
+              <MessageCircle className="h-3.5 w-3.5" />
+              Family Chat
+            </button>
+
+            <button
+              type="button"
               onClick={() => setTab('finances')}
               className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-medium ${
                 tab === 'finances'
@@ -721,6 +736,18 @@ export function FamilyDashboard({
             key={selectedFamily.id}
             familyId={selectedFamily.id}
             userId={user.id}
+            canWrite={canWriteFinance}
+            isAdmin={isAdmin}
+            onError={setErrorMessage}
+          />
+        ) : tab === 'chat' ? (
+          <FamilyChatPanel
+            key={selectedFamily.id}
+            familyId={selectedFamily.id}
+            familyName={selectedFamily.name}
+            userId={user.id}
+            members={members}
+            memberProfiles={memberProfiles}
             canWrite={canWriteFinance}
             isAdmin={isAdmin}
             onError={setErrorMessage}
