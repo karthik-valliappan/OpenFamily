@@ -21,6 +21,7 @@ docs/proof-private/
 
 # Amplify local state / generated sensitive outputs
 .amplify/
+.amplify.staging-*/
 amplify_outputs*.json
 
 # Logs & OS
@@ -37,6 +38,7 @@ Thumbs.db
 *.code-workspace
 
 .secrets/
+.venv-s3-test/
 /amplify.local.json
 
 # TypeScript incremental build info

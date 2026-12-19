@@ -1,3 +1,6 @@
+import { todayInput } from './finance.ts'
+import { symbols, type Currency, type Locale } from './regional.ts'
+
 export type CaptureDraft =
   | {
       kind: 'expense'
@@ -29,8 +32,9 @@ export type CaptureDraft =
     }
 
 const ISO_DATE_RE = /\b(\d{4}-\d{2}-\d{2})\b/
-const TIME_RE = /\b(\d{1,2}(?::\d{2})?\s*(?:am|pm))\b/i
-const AMOUNT_RE = /(?:\$|usd\s*)(\d+(?:\.\d{1,2})?)/i
+const TIME_RE = /\b(\d{1,2})(?::(\d{2}))?\s*(am|pm)\b/i
+const AMOUNT_RE = /([$₹€£]|\b(?:US\$|USD|INR|EUR|GBP))\s*(\d+(?:[.,]\d+)*)|(\d+(?:[.,]\d+)*)\s*([$₹€£]|US\$|(?:USD|INR|EUR|GBP)\b)/i
+const RELATIVE_DATE_RE = /\b(today|tomorrow)\b/i
 
 function detectExpenseCategory(
   lower: string,
@@ -64,14 +68,18 @@ function detectMemoryCategory(
   return 'Family Story'
 }
 
-export function parseSmartCapture(raw: string): CaptureDraft | null {
+export function parseSmartCapture(
+  raw: string, now = new Date(), currency: Currency = 'USD', locale: Locale = 'en-US',
+): CaptureDraft | null {
   const text = raw.trim()
   if (!text) return null
   const lower = text.toLowerCase()
 
   // 1. Explicit memory prefix
-  if (/^(memory|story|milestone|journal)\s*:/i.test(text)) {
-    const cleaned = text.replace(/^(memory|story|milestone|journal)\s*:\s*/i, '').trim()
+  const memoryPrefix = /^(memory|story|milestone|journal|நினைவு|याद)\s*:\s*/i
+  if (memoryPrefix.test(text)) {
+    const cleaned = text.replace(memoryPrefix, '').trim()
+    if (!cleaned) return null
     const locMatch = cleaned.match(/\b(?:at|in)\s+([A-Z][A-Za-z\s,]{2,28})$/)
     const location = locMatch ? locMatch[1].trim() : 'Home'
     const title = cleaned.length > 52 ? `${cleaned.slice(0, 49).trim()}...` : cleaned
@@ -87,23 +95,33 @@ export function parseSmartCapture(raw: string): CaptureDraft | null {
 
   // 2. Expense detection (currency amount present)
   const amountMatch = text.match(AMOUNT_RE)
-  if (amountMatch && /spent|paid|bought|bill|receipt|cost|\$/.test(lower)) {
-    const amount = Number(amountMatch[1])
-    if (Number.isFinite(amount) && amount > 0) {
-      const category = detectExpenseCategory(lower)
-      const title = text
-        .replace(AMOUNT_RE, '')
-        .replace(/^(spent|paid|bought|for|on)\s+/i, '')
-        .replace(/\s+/g, ' ')
-        .trim()
-        .slice(0, 60) || `${category} Expense`
-      return {
-        kind: 'expense',
-        title,
-        amount,
-        category,
-        summary: `Expense draft: $${amount.toFixed(2)} under ${category}`,
-      }
+  if (amountMatch) {
+    const unit = (amountMatch[1] ?? amountMatch[4]).toUpperCase()
+    const digits = amountMatch[2] ?? amountMatch[3]
+    if (unit !== currency && unit !== symbols[currency] && !(unit === 'US$' && currency === 'USD')) return null
+    if (AMOUNT_RE.test(text.replace(AMOUNT_RE, ''))) return null
+    const value = locale === 'de-DE'
+      ? digits.replace(/[.,]/g, separator => separator === '.' ? ',' : '.')
+      : digits
+    const standard = /^(?:\d+|\d{1,3}(?:,\d{3})+)(?:\.\d{1,2})?$/
+    const indian = /^\d{1,2}(?:,\d{2})+,\d{3}(?:\.\d{1,2})?$/
+    const allowIndianGrouping = locale.endsWith('-IN') || currency === 'INR'
+    if (!standard.test(value) && !(allowIndianGrouping && indian.test(value))) return null
+    const amount = Number(value.replaceAll(',', ''))
+    if (!Number.isFinite(amount) || amount <= 0) return null
+    const category = detectExpenseCategory(lower)
+    const title = text
+      .replace(AMOUNT_RE, '')
+      .replace(/^(spent|paid|bought|for|on)\s+/i, '')
+      .replace(/\s+/g, ' ')
+      .trim()
+      .slice(0, 60) || `${category} Expense`
+    return {
+      kind: 'expense',
+      title,
+      amount,
+      category,
+      summary: `Expense draft: ${symbols[currency]}${amount.toFixed(2)} under ${category}`,
     }
   }
 
@@ -114,7 +132,6 @@ export function parseSmartCapture(raw: string): CaptureDraft | null {
       .split(/,|;|\band\b/i)
       .map((s) => s.replace(/[.!?]+$/, '').trim())
       .filter((s) => s.length >= 2)
-      .slice(0, 8)
     if (items.length > 0) {
       return {
         kind: 'grocery',
@@ -127,15 +144,23 @@ export function parseSmartCapture(raw: string): CaptureDraft | null {
   // 4. Event detection (date or time keyword)
   const dateMatch = text.match(ISO_DATE_RE)
   const timeMatch = text.match(TIME_RE)
-  if (dateMatch || timeMatch || /\b(appointment|dinner|meeting|birthday|anniversary|renewal)\b/i.test(lower)) {
-    const defaultDate = new Date(Date.now() + 7 * 86400000).toISOString().slice(0, 10)
-    const date = dateMatch ? dateMatch[1] : defaultDate
-    const time = timeMatch ? timeMatch[1].toUpperCase() : '10:00 AM'
+  const relative = lower.match(RELATIVE_DATE_RE)?.[1]
+  if (dateMatch || timeMatch || relative || /\b(appointment|dinner|meeting|birthday|anniversary|renewal)\b/i.test(lower)) {
+    const target = new Date(now)
+    target.setDate(target.getDate() + (relative === 'today' ? 0 : relative ? 1 : 7))
+    const date = dateMatch?.[1] ?? todayInput(target)
+    if (dateMatch && todayInput(new Date(`${date}T00:00:00`)) !== date) return null
+    if (timeMatch) {
+      const hour = Number(timeMatch[1])
+      if (hour < 1 || hour > 12 || Number(timeMatch[2] ?? 0) > 59) return null
+    }
+    const time = timeMatch ? timeMatch[0].toUpperCase() : '10:00 AM'
     const category = detectEventCategory(lower)
     const title = text
       .replace(ISO_DATE_RE, '')
+      .replace(RELATIVE_DATE_RE, '')
       .replace(TIME_RE, '')
-      .replace(/\b(on|at)\s*$/i, '')
+      .replace(/(?:\b(?:on|at)\s*)+$/i, '')
       .replace(/\s+/g, ' ')
       .trim()
       .slice(0, 64) || 'Family Event'

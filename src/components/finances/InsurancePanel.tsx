@@ -7,6 +7,7 @@ import {
 } from 'react'
 import { CreditCard, Pencil, Plus, Shield, Trash2 } from 'lucide-react'
 import { getBackend } from '../../lib/backend'
+import { useRegion } from '../Region'
 import type {
   InsurancePayment,
   InsurancePolicy,
@@ -21,8 +22,6 @@ import {
   VISIBILITY_LABELS,
   annualizedPremium,
   daysUntil,
-  formatCurrency,
-  formatDate,
   isHealthPolicy,
   isLifePolicy,
   todayInput,
@@ -42,6 +41,7 @@ const POLICY_STATUSES: PolicyStatus[] = [
 ]
 
 export function InsurancePanel({
+  currency,
   familyId,
   user,
   members,
@@ -50,6 +50,7 @@ export function InsurancePanel({
   setStatusMessage,
   setErrorMessage,
 }: FinancesPanelProps) {
+  const { formatCurrency, formatDate, t } = useRegion(currency)
   const [policies, setPolicies] = useState<InsurancePolicy[]>([])
   const [payments, setPayments] = useState<InsurancePayment[]>([])
   const [loading, setLoading] = useState(true)
@@ -497,7 +498,7 @@ export function InsurancePanel({
                   </div>
                   <div>
                     <label className="block text-xs font-medium text-stone-700">
-                      Sum insured / cover (USD)
+                      Sum insured / cover ({currency})
                     </label>
                     <input
                       type="number"
@@ -511,7 +512,7 @@ export function InsurancePanel({
                   </div>
                   <div>
                     <label className="block text-xs font-medium text-stone-700">
-                      Premium amount (USD)
+                      Premium amount ({currency})
                     </label>
                     <input
                       type="number"
@@ -815,7 +816,7 @@ export function InsurancePanel({
                                 onChange={(e) =>
                                   setPaymentAmount(e.target.value)
                                 }
-                                placeholder="Amount"
+                                placeholder={`${t('Amount')} (${currency})`}
                                 className="rounded-lg border border-stone-300 px-2.5 py-1.5 text-xs"
                               />
                               <input

@@ -7,6 +7,7 @@ import {
   Target,
 } from 'lucide-react'
 import { BillsPanel } from './BillsPanel'
+import { useRegion } from '../Region'
 import { BudgetsPanel } from './BudgetsPanel'
 import { ExpensesPanel } from './ExpensesPanel'
 import { InsurancePanel } from './InsurancePanel'
@@ -17,7 +18,7 @@ type FinanceTab = 'expenses' | 'budgets' | 'goals' | 'bills' | 'insurance'
 
 const TABS: {
   id: FinanceTab
-  label: string
+  label: 'Expenses' | 'Budgets' | 'Savings Goals' | 'Recurring Bills' | 'Insurance'
   icon: typeof Receipt
 }[] = [
   { id: 'expenses', label: 'Expenses', icon: Receipt },
@@ -27,15 +28,16 @@ const TABS: {
   { id: 'insurance', label: 'Insurance', icon: Shield },
 ]
 
-export function FinancesView(props: FinancesPanelProps) {
-  const [tab, setTab] = useState<FinanceTab>('expenses')
+export function FinancesView({ initialTab, ...props }: FinancesPanelProps & { initialTab?: FinanceTab }) {
+  const { t } = useRegion()
+  const [tab, setTab] = useState<FinanceTab>(initialTab ?? 'expenses')
 
   return (
     <div className="space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 className="text-xl font-bold text-stone-900">
-            Our Finances &amp; Insurance
+            {t('Finances & Insurance')} · {props.currency}
           </h1>
           <p className="text-xs text-stone-500">
             Household spending, budgets, savings, recurring bills, and family
@@ -65,7 +67,7 @@ export function FinancesView(props: FinancesPanelProps) {
               }`}
             >
               <Icon className="h-3.5 w-3.5" />
-              {item.label}
+              {t(item.label)}
             </button>
           )
         })}

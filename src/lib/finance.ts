@@ -41,30 +41,22 @@ export const VISIBILITY_LABELS: Record<Visibility, string> = {
   SELECTED_MEMBERS: 'Selected members',
 }
 
-export function formatCurrency(value: number): string {
-  return new Intl.NumberFormat('en-US', {
-    style: 'currency',
-    currency: 'USD',
-    maximumFractionDigits: 2,
-  }).format(Number.isFinite(value) ? value : 0)
-}
-
-export function formatDate(value: string | null | undefined): string {
+export function formatDate(value: string | null | undefined, locale = 'en-US'): string {
   if (!value) return '—'
   const date = new Date(`${value.slice(0, 10)}T00:00:00`)
   if (Number.isNaN(date.getTime())) return value
-  return date.toLocaleDateString('en-US', {
+  return date.toLocaleDateString(locale, {
     year: 'numeric',
     month: 'short',
     day: 'numeric',
   })
 }
 
-export function formatMonth(value: string): string {
+export function formatMonth(value: string, locale = 'en-US'): string {
   if (!value) return '—'
   const date = new Date(`${value.slice(0, 7)}-01T00:00:00`)
   if (Number.isNaN(date.getTime())) return value
-  return date.toLocaleDateString('en-US', {
+  return date.toLocaleDateString(locale, {
     year: 'numeric',
     month: 'long',
   })
@@ -76,8 +68,7 @@ export function currentMonthInput(): string {
   return `${now.getFullYear()}-${month}`
 }
 
-export function todayInput(): string {
-  const now = new Date()
+export function todayInput(now = new Date()): string {
   const month = String(now.getMonth() + 1).padStart(2, '0')
   const day = String(now.getDate()).padStart(2, '0')
   return `${now.getFullYear()}-${month}-${day}`

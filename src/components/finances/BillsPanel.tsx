@@ -7,6 +7,7 @@ import {
 } from 'react'
 import { CalendarClock, Pencil, Plus, Trash2 } from 'lucide-react'
 import { getBackend } from '../../lib/backend'
+import { useRegion } from '../Region'
 import type {
   BillFrequency,
   RecurringBill,
@@ -16,8 +17,6 @@ import {
   EXPENSE_CATEGORIES,
   VISIBILITY_LABELS,
   daysUntil,
-  formatCurrency,
-  formatDate,
   todayInput,
 } from '../../lib/finance'
 import { VisibilityFields } from './VisibilityFields'
@@ -31,6 +30,7 @@ const FREQUENCY_OPTIONS: BillFrequency[] = [
 ]
 
 export function BillsPanel({
+  currency,
   familyId,
   user,
   members,
@@ -39,6 +39,7 @@ export function BillsPanel({
   setStatusMessage,
   setErrorMessage,
 }: FinancesPanelProps) {
+  const { formatCurrency, formatDate, t } = useRegion(currency)
   const [bills, setBills] = useState<RecurringBill[]>([])
   const [loading, setLoading] = useState(true)
 
@@ -256,7 +257,7 @@ export function BillsPanel({
                 </div>
                 <div>
                   <label className="block text-xs font-medium text-stone-700">
-                    Amount (USD)
+                    {t('Amount')} ({currency})
                   </label>
                   <input
                     type="number"

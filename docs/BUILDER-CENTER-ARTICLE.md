@@ -1,4 +1,4 @@
-# Building OpenFamily with AWS Amplify Gen 3: One Space, One Journey, One Family
+# Building OpenFamily with AWS Amplify Gen 3: Preserve yesterday. Organize today. Write tomorrow.
 
 **Category:** Personal Expression (`#personal-expression`)  
 **Live Application:** https://openfamily.amplify.app  
@@ -23,7 +23,9 @@ I built **OpenFamily** for the **AWS Amplify Your Ideas Competition** to close t
 
 ## Why Personal Expression (`#personal-expression`)
 
-A family app shouldn't feel like a cold accounting spreadsheet. OpenFamily leads with **Our Journey**: an editorial vertical timeline with albums, guided reflection prompts (so families never face a blank page), search, category filters, and a print-ready **Keepsake Story** view.
+A family app shouldn't feel like a cold accounting spreadsheet. OpenFamily leads with **Our Journey**. Take the story of moving into a first home. A family can turn that memory into an illustrated **Story Card**, sign it, and download it as a PNG without posting it anywhere. At the end of the year, they can add a dedication to their **Family Yearbook** and print a chronological collection of shared memories. Private entries and letters are excluded.
+
+For a different kind of keepsake, a family can seal a **Time Capsule**. Everyone sees the envelope and dedication, but PostgreSQL keeps the message out of the app until midnight UTC on the chosen date. Even the writer cannot retrieve the message early through the app. When the date arrives, any active family member can read it.
 
 Around that emotional core sit six integrated household modules—**Our Home** (with live KPIs and in-app notifications), **Family Chat** (a WhatsApp-style private group chat with 1-click **Save to Our Journey**), **Our Finances & Insurance** (keeping life and health cover totals strictly separate), **Our Calendar**, **Home Tasks & Our Space**, and **Our Vault** (with a live **First 48 Hours Emergency Readiness Playbook**).
 
@@ -39,7 +41,7 @@ To make evaluation effortless for both AI scoring and human judges without expos
 OpenFamily is built with **React 19, TypeScript, Vite, and Tailwind CSS v4**, hosted and backed by **AWS Amplify Gen 3** (`amplify.jsonc`, `aws amplifygen3`) in **`us-west-2` (Oregon)**:
 
 - **Toolkit & Skill Workflow:** Upgraded to `aws-cli/2.44.0`, installed the **AWS Agent Toolkit** `aws-amplify` (v3) skill (`aws agent-toolkit add-skill --skill-name aws-amplify`), and used it throughout scaffolding, SQL migration authoring, RLS testing, and deployment.
-- **Managed PostgreSQL + Auth + Data API:** Five tracked SQL migrations in `migrations/` define `user_profiles`, `families`, `family_members`, `family_invitations`, `family_albums`, `family_memories`, `expenses`, `budgets`, `savings_goals`, `recurring_bills`, `insurance_policies`, `insurance_payments`, `family_events`, `family_tasks`, `family_notes`, `family_documents`, and `family_notifications`.
+- **Managed PostgreSQL + Auth + Data API:** The family, finance, communication and memory records share a PostgreSQL database. Time capsule envelopes are stored separately from letter bodies. The Vault supports small inline attachments and an optional private S3 integration for PDFs and photos up to 20 MiB. The same document access rules govern both storage options.
 - **Database-Enforced Privacy (RLS):** Every table enables PostgreSQL Row-Level Security with explicit `authenticated` grants (`anon` has zero table access). Role-based access (`family_admin`, `adult_member`, `viewer`) and record visibility (`SHARED`, `PRIVATE`, `SELECTED_MEMBERS`) are enforced in PostgreSQL, never just in the UI.
 - **Zero-Extra-Cost Family Chat:** Reuses the existing RLS-protected `family_notes` table with 5-second auto-refresh while open—delivering a WhatsApp-style private family chat immediately without provisioning AppSync or WebSockets.
 - **Secure Invitations:** Admin-issued invitations generate random tokens, store only **SHA-256 hashes** (`token_hash`), expire automatically, and bind acceptance to the invited user's verified email inside a `SECURITY DEFINER` RPC.
@@ -66,7 +68,7 @@ My biggest "aha" moment came when testing **PostgreSQL Row-Level Security** dire
 ## What I Learned & What I Would Do Differently
 
 - **What worked well:** Amplify Gen 3's single `amplify.jsonc` + `migrations/` workflow kept the stack lean—no custom VPCs, no always-on servers, and rapid `preview` → `production` promotion. Pairing the real authenticated app with a rich, zero-login **Interactive Demo** made the product story instantly testable.
-- **What I would do differently:** Start with an end-to-end Data API test script in `preview` from migration #1, and plan binary file uploads (private S3 presigned URLs via `@aws-amplifygen3/adapter-nodejs`) and an optional Amazon Bedrock tool-calling endpoint as dedicated next milestones once the core relational workflows are solid.
+- **What I would do differently:** Start with an end-to-end Data API test script in `preview` from migration #1. The new local test covers three synthetic accounts, family membership, all four Smart Capture destinations, file round trips and scheduled letter release. Larger uploads would benefit from private object storage rather than increasing the database attachment limit.
 
 ---
 

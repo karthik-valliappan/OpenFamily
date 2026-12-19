@@ -37,6 +37,11 @@ import {
   type DemoTask,
 } from '../data/demoFamily'
 import { parseSmartCapture, type CaptureDraft } from '../lib/smartCapture'
+import { todayInput } from '../lib/finance'
+import { StoryCard } from './StoryCard'
+import { RegionPicker, useRegion } from './Region'
+import { Yearbook } from './Yearbook'
+import { WritingDesk } from './WritingDesk'
 import { TimeCapsuleSection, type TimeCapsule } from './modules/TimeCapsuleSection'
 
 const INITIAL_CAPSULES: TimeCapsule[] = [
@@ -71,12 +76,6 @@ interface DemoExperienceProps {
 
 type DemoTab = 'home' | 'journey' | 'chat' | 'finances' | 'calendar' | 'vault' | 'insights'
 type RoleView = 'family_admin' | 'viewer'
-
-const usd = new Intl.NumberFormat('en-US', {
-  style: 'currency',
-  currency: 'USD',
-  maximumFractionDigits: 0,
-})
 
 const CATEGORY_COLORS: Record<DemoExpense['category'], string> = {
   Housing: 'bg-stone-800',
@@ -115,20 +114,22 @@ const MEMORY_PROMPTS = [
   },
 ]
 
-const CAPTURE_EXAMPLES = [
-  'Bought groceries for $84.50 at farmers market',
-  'Dentist appointment on 2027-01-12 at 3:30 PM',
-  'Pick up oat milk, sourdough bread, and apples',
-  'Memory: First snow day in the backyard at Portland',
-]
-
 export function DemoExperience({ onBack, onSignIn }: DemoExperienceProps) {
+  const { t, locale, formatDate, formatCurrency } = useRegion()
+  const usd = { format: formatCurrency }
+  const examples = [
+    `Bought groceries for ${formatCurrency(84.50)} at farmers market`,
+    'Dentist appointment on 2027-01-12 at 3:30 PM',
+    'Pick up oat milk, sourdough bread, and apples',
+    t('Memory: Our first picnic by the lake'),
+  ]
   const [tab, setTab] = useState<DemoTab>('journey')
   const [roleView, setRoleView] = useState<RoleView>('family_admin')
   const canWrite = roleView === 'family_admin'
 
   // Live sandbox state
   const [milestones, setMilestones] = useState<DemoMilestone[]>(DEMO_FAMILY.milestones)
+  const [capsules, setCapsules] = useState(INITIAL_CAPSULES)
   const [likedIds, setLikedIds] = useState<Record<string, boolean>>({})
   const [journeyFilter, setJourneyFilter] = useState('All')
   const [albumFilter, setAlbumFilter] = useState('All')
@@ -155,6 +156,7 @@ export function DemoExperience({ onBack, onSignIn }: DemoExperienceProps) {
   // Smart Capture state (confirm-before-save)
   const [captureInput, setCaptureInput] = useState('')
   const [captureDraft, setCaptureDraft] = useState<CaptureDraft | null>(null)
+  const [captureInvalid, setCaptureInvalid] = useState(false)
   const [captureSavedMsg, setCaptureSavedMsg] = useState<string | null>(null)
 
   // WhatsApp-style Family Chat state
@@ -269,7 +271,7 @@ export function DemoExperience({ onBack, onSignIn }: DemoExperienceProps) {
     const next: DemoMilestone = {
       id: `m-${Date.now()}`,
       albumId: albumFilter === 'All' ? DEMO_FAMILY.albums[0].id : albumFilter,
-      date: new Date().toISOString().slice(0, 10),
+      date: todayInput(),
       title: memTitle.trim(),
       category: memCategory,
       story: memStory.trim(),
@@ -297,7 +299,7 @@ export function DemoExperience({ onBack, onSignIn }: DemoExperienceProps) {
         category: expCategory,
         amount,
         paidBy: 'Elena Rivera',
-        date: new Date().toISOString().slice(0, 10),
+        date: todayInput(),
         visibility: 'SHARED',
       },
       ...prev,
@@ -316,7 +318,7 @@ export function DemoExperience({ onBack, onSignIn }: DemoExperienceProps) {
           category: captureDraft.category,
           amount: captureDraft.amount,
           paidBy: 'Elena Rivera',
-          date: new Date().toISOString().slice(0, 10),
+          date: todayInput(),
           visibility: 'SHARED',
         },
         ...prev,
@@ -353,7 +355,7 @@ export function DemoExperience({ onBack, onSignIn }: DemoExperienceProps) {
         {
           id: `m-${Date.now()}`,
           albumId: DEMO_FAMILY.albums[0].id,
-          date: new Date().toISOString().slice(0, 10),
+          date: todayInput(),
           title: captureDraft.title,
           category: captureDraft.category,
           story: captureDraft.story,
@@ -443,13 +445,13 @@ export function DemoExperience({ onBack, onSignIn }: DemoExperienceProps) {
   }
 
   const NAV_ITEMS: { id: DemoTab; label: string; icon: typeof Home }[] = [
-    { id: 'home', label: 'Our Home', icon: Home },
-    { id: 'journey', label: 'Our Journey', icon: BookHeart },
-    { id: 'chat', label: 'Family Chat', icon: MessageCircle },
-    { id: 'finances', label: 'Finances & Insurance', icon: Wallet },
-    { id: 'calendar', label: 'Calendar & Tasks', icon: Calendar },
-    { id: 'vault', label: 'Our Vault', icon: FolderLock },
-    { id: 'insights', label: 'Family Insights', icon: Sparkles },
+    { id: 'home', label: t('Our Home'), icon: Home },
+    { id: 'journey', label: t('Our Journey'), icon: BookHeart },
+    { id: 'chat', label: t('Family Chat'), icon: MessageCircle },
+    { id: 'finances', label: t('Finances & Insurance'), icon: Wallet },
+    { id: 'calendar', label: t('Calendar & Tasks'), icon: Calendar },
+    { id: 'vault', label: t('Our Vault'), icon: FolderLock },
+    { id: 'insights', label: t('Family Insights'), icon: Sparkles },
   ]
 
   return (
@@ -471,7 +473,7 @@ export function DemoExperience({ onBack, onSignIn }: DemoExperienceProps) {
               className="inline-flex items-center gap-1 rounded-xl border border-stone-200 px-3 py-1.5 text-xs font-semibold text-stone-700 hover:bg-stone-100"
             >
               <ArrowLeft className="h-3.5 w-3.5" />
-              Overview
+              {t('Overview')}
             </button>
             <div>
               <h1 className="font-display text-base font-semibold leading-tight text-[#1C2520]">
@@ -484,6 +486,7 @@ export function DemoExperience({ onBack, onSignIn }: DemoExperienceProps) {
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
+            <RegionPicker />
             {/* Live Role / RLS Perspective Switcher */}
             <div className="inline-flex items-center gap-1 rounded-xl border border-stone-200 bg-stone-100 p-1 text-[11px]">
               <Eye className="ml-1.5 h-3.5 w-3.5 text-stone-500" />
@@ -496,7 +499,7 @@ export function DemoExperience({ onBack, onSignIn }: DemoExperienceProps) {
                     : 'text-stone-600 hover:text-stone-900'
                 }`}
               >
-                Admin view
+                {t('Admin view')}
               </button>
               <button
                 type="button"
@@ -507,7 +510,7 @@ export function DemoExperience({ onBack, onSignIn }: DemoExperienceProps) {
                     : 'text-stone-600 hover:text-stone-900'
                 }`}
               >
-                Viewer (RLS test)
+                {t('Viewer (RLS test)')}
               </button>
             </div>
 
@@ -516,7 +519,7 @@ export function DemoExperience({ onBack, onSignIn }: DemoExperienceProps) {
               onClick={onSignIn}
               className="rounded-xl bg-[#1C2520] px-4 py-2 text-xs font-semibold text-white hover:bg-stone-800"
             >
-              Sign In / Create Family
+              {t('Sign In / Create Family')}
             </button>
           </div>
         </div>
@@ -564,19 +567,21 @@ export function DemoExperience({ onBack, onSignIn }: DemoExperienceProps) {
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-2 text-xs font-bold text-[#1C2520]">
                 <Wand2 className="h-4 w-4 text-amber-700" />
-                Smart Capture — Paste once, confirm before saving
+                {t('Smart Capture')}
                 <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-semibold text-amber-900">
-                  Solves Manual Entry Burden
+                  USD
                 </span>
               </div>
               <div className="flex flex-wrap gap-1.5">
-                {CAPTURE_EXAMPLES.map((ex) => (
+                {examples.map((ex) => (
                   <button
                     key={ex}
                     type="button"
                     onClick={() => {
+                      const draft = parseSmartCapture(ex, new Date(), 'USD', locale)
                       setCaptureInput(ex)
-                      setCaptureDraft(parseSmartCapture(ex))
+                      setCaptureInvalid(!draft)
+                      setCaptureDraft(draft)
                       setCaptureSavedMsg(null)
                     }}
                     className="rounded-full bg-stone-100 px-2.5 py-0.5 text-[10px] font-medium text-stone-600 transition hover:bg-amber-100 hover:text-amber-950"
@@ -589,14 +594,21 @@ export function DemoExperience({ onBack, onSignIn }: DemoExperienceProps) {
             <form
               onSubmit={(e) => {
                 e.preventDefault()
-                setCaptureDraft(parseSmartCapture(captureInput))
+                const draft = parseSmartCapture(captureInput, new Date(), 'USD', locale)
+                setCaptureDraft(draft)
+                setCaptureInvalid(!draft)
                 setCaptureSavedMsg(null)
               }}
               className="mt-2.5 flex flex-wrap gap-2"
             >
               <input
                 value={captureInput}
-                onChange={(e) => setCaptureInput(e.target.value)}
+                onChange={(e) => {
+                  setCaptureInput(e.target.value)
+                  setCaptureDraft(null)
+                  setCaptureInvalid(false)
+                  setCaptureSavedMsg(null)
+                }}
                 placeholder='Paste a receipt, school email, grocery text, or "Memory: ..."'
                 className="min-w-[220px] flex-1 rounded-xl border border-stone-300 px-3.5 py-2 text-xs"
               />
@@ -604,30 +616,35 @@ export function DemoExperience({ onBack, onSignIn }: DemoExperienceProps) {
                 type="submit"
                 className="rounded-xl bg-[#1C2520] px-4 py-2 text-xs font-semibold text-white hover:bg-stone-800"
               >
-                Parse Draft
+                {t('Parse Draft')}
               </button>
             </form>
 
+            {captureInvalid && (
+              <p role="alert" className="mt-2 text-xs text-red-700">
+                Check the text, amount, date (YYYY-MM-DD), or time (e.g. 7 PM) and try again.
+              </p>
+            )}
             {captureDraft && (
               <div className="mt-3 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-emerald-200 bg-emerald-50/70 px-4 py-2.5 text-xs text-emerald-950">
                 <span>
                   <strong className="uppercase">{captureDraft.kind}</strong> ·{' '}
-                  {captureDraft.summary}
+                  {captureDraft.kind === 'expense' ? `${formatCurrency(captureDraft.amount)} · ${captureDraft.category}` : captureDraft.summary}
                 </span>
-                <div className="flex gap-2">
+                <div className="flex flex-wrap gap-2">
                   <button
                     type="button"
                     onClick={() => setCaptureDraft(null)}
                     className="rounded-lg border border-emerald-300 bg-white px-2.5 py-1 text-[11px] font-semibold text-emerald-900"
                   >
-                    Discard
+                    {t('Discard')}
                   </button>
                   <button
                     type="button"
                     onClick={handleConfirmCapture}
                     className="rounded-lg bg-emerald-800 px-3 py-1 text-[11px] font-semibold text-white hover:bg-emerald-900"
                   >
-                    Confirm &amp; Save
+                    {t('Confirm & Save')}
                   </button>
                 </div>
               </div>
@@ -716,7 +733,7 @@ export function DemoExperience({ onBack, onSignIn }: DemoExperienceProps) {
                           {m.story}
                         </p>
                         <p className="mt-1 text-[11px] text-stone-400">
-                          {m.date} · {m.location} · Shared by {m.author}
+                          {formatDate(m.date)} · {m.location} · Shared by {m.author}
                         </p>
                       </div>
                     </div>
@@ -768,7 +785,7 @@ export function DemoExperience({ onBack, onSignIn }: DemoExperienceProps) {
                     >
                       <p className="font-semibold text-stone-900">{ev.title}</p>
                       <p className="mt-0.5 text-stone-500">
-                        {ev.date} · {ev.time}
+                        {formatDate(ev.date)} · {ev.time}
                       </p>
                     </li>
                   ))}
@@ -785,23 +802,27 @@ export function DemoExperience({ onBack, onSignIn }: DemoExperienceProps) {
               <div>
                 <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-widest text-amber-800">
                   <BookHeart className="h-3.5 w-3.5" />
-                  Signature Personal Expression Module
+                  Family storybook
                 </span>
                 <h2 className="font-display mt-1 text-3xl font-semibold text-[#1C2520]">
-                  Our Journey
+                  {t('Our Journey')}
                 </h2>
                 <p className="mt-1 text-xs text-stone-600">
-                  {visibleMilestones.length} memories · {DEMO_FAMILY.albums.length} albums · 2024–2026
+                  {visibleMilestones.length} memories · {DEMO_FAMILY.albums.length} albums
+                </p>
+                <p className="mt-2 text-sm text-stone-700">
+                  {t('Choose a memory below to make an illustrated story card.')}
                 </p>
               </div>
               <div className="no-print flex flex-wrap gap-2">
+                <Yearbook family={DEMO_FAMILY.name} entries={milestones} canWrite={canWrite} />
                 <button
                   type="button"
                   onClick={() => window.print()}
                   className="inline-flex items-center gap-1.5 rounded-xl border border-stone-300 bg-white px-3.5 py-2 text-xs font-semibold text-stone-800 hover:bg-stone-100"
                 >
                   <Printer className="h-3.5 w-3.5" />
-                  Print Keepsake
+                  {t('Print Keepsake')}
                 </button>
                 {canWrite && (
                   <button
@@ -810,7 +831,7 @@ export function DemoExperience({ onBack, onSignIn }: DemoExperienceProps) {
                     className="inline-flex items-center gap-1.5 rounded-xl bg-amber-700 px-4 py-2 text-xs font-semibold text-white hover:bg-amber-800"
                   >
                     <Plus className="h-4 w-4" />
-                    {showMemoryForm ? 'Close' : 'Add Memory'}
+                    {showMemoryForm ? t('Close') : t('Add Memory')}
                   </button>
                 )}
               </div>
@@ -889,6 +910,7 @@ export function DemoExperience({ onBack, onSignIn }: DemoExperienceProps) {
                   placeholder="Write the story behind this moment..."
                   className="w-full rounded-xl border border-stone-300 px-3 py-2 text-xs"
                 />
+                <div><WritingDesk kind="memory" original={memStory} onApply={setMemStory} /></div>
                 <button
                   type="submit"
                   className="rounded-xl bg-[#1C2520] px-4 py-2 text-xs font-semibold text-white hover:bg-stone-800"
@@ -961,7 +983,7 @@ export function DemoExperience({ onBack, onSignIn }: DemoExperienceProps) {
                           {item.category}
                         </span>
                         <span className="font-medium text-stone-700">
-                          {item.date}
+                          {formatDate(item.date)}
                         </span>
                         {album && (
                           <span className="rounded-full bg-stone-100 px-2.5 py-0.5 text-[11px] text-stone-600">
@@ -985,6 +1007,7 @@ export function DemoExperience({ onBack, onSignIn }: DemoExperienceProps) {
                     <p className="mt-2 text-sm leading-relaxed text-stone-600">
                       {item.story}
                     </p>
+                    <StoryCard title={item.title} story={item.story} date={item.date} />
                     <div className="mt-4 flex items-center justify-between border-t border-stone-100 pt-3 text-xs">
                       <span className="text-stone-400">
                         Preserved by <strong className="text-stone-600">{item.author}</strong>
@@ -1011,7 +1034,8 @@ export function DemoExperience({ onBack, onSignIn }: DemoExperienceProps) {
 
             <TimeCapsuleSection
               canWrite={canWrite}
-              initialCapsules={INITIAL_CAPSULES}
+              capsules={capsules}
+              setCapsules={setCapsules}
             />
           </div>
         )}
@@ -1262,7 +1286,7 @@ export function DemoExperience({ onBack, onSignIn }: DemoExperienceProps) {
                       {ev.visibility === 'PRIVATE' && <Lock className="h-3.5 w-3.5 text-stone-400" />}
                     </div>
                     <p className="mt-1 text-stone-500">
-                      {ev.category} · {ev.date} · {ev.time}
+                      {ev.category} · {formatDate(ev.date)} · {ev.time}
                     </p>
                   </li>
                 ))}
@@ -1431,10 +1455,10 @@ export function DemoExperience({ onBack, onSignIn }: DemoExperienceProps) {
                 </div>
                 <div>
                   <h2 className="font-display text-2xl font-semibold text-stone-900">
-                    Our Vault
+                    {t('Our Vault')}
                   </h2>
                   <p className="text-xs text-stone-600">
-                    Private-by-default document registry with S3-ready key isolation (`families/demo/documents/...`).
+                    Sample records only. Sign in to store private PDFs and photos up to 2 MiB each.
                   </p>
                 </div>
               </div>
@@ -1507,7 +1531,7 @@ export function DemoExperience({ onBack, onSignIn }: DemoExperienceProps) {
                     </span>
                   </div>
                   <p className="mt-1 text-stone-500">
-                    {d.category} · {d.docDate} · <code className="text-[11px]">{d.fileName}</code>
+                    {d.category} · {formatDate(d.docDate)} · <code className="text-[11px]">{d.fileName}</code>
                   </p>
                   <p className="mt-2 text-stone-600">{d.notes}</p>
                 </div>
@@ -1577,7 +1601,7 @@ export function DemoExperience({ onBack, onSignIn }: DemoExperienceProps) {
                               {
                                 id: `m-${Date.now()}`,
                                 albumId: DEMO_FAMILY.albums[1].id,
-                                date: new Date().toISOString().slice(0, 10),
+                                date: todayInput(),
                                 title: `Quote from ${m.sender}`,
                                 category: 'Family Story',
                                 story: m.text,
@@ -1639,7 +1663,7 @@ export function DemoExperience({ onBack, onSignIn }: DemoExperienceProps) {
                             initials: 'ER',
                             color: 'text-amber-800',
                             mine: true,
-                            time: new Date().toLocaleTimeString([], {
+                            time: new Date().toLocaleTimeString(locale, {
                               hour: 'numeric',
                               minute: '2-digit',
                             }),
@@ -1666,7 +1690,7 @@ export function DemoExperience({ onBack, onSignIn }: DemoExperienceProps) {
                         initials: 'ER',
                         color: 'text-amber-800',
                         mine: true,
-                        time: new Date().toLocaleTimeString([], {
+                        time: new Date().toLocaleTimeString(locale, {
                           hour: 'numeric',
                           minute: '2-digit',
                         }),

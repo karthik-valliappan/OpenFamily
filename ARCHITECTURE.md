@@ -7,6 +7,7 @@ OpenFamily is a full-stack web application built with **React, TypeScript, Vite,
 - **Frontend:** React 19, TypeScript (strict), Vite 6, Tailwind CSS v4, Lucide icons.
 - **Hosting & Backend:** AWS Amplify Gen 3 (`amplify.jsonc`) with managed PostgreSQL, Better Auth-compatible `/auth`, and PostgREST-compatible Data API (`/rest`), accessed via `@aws-amplifygen3/backend-client-js`.
 - **Database Migrations:** Tracked SQL migrations in `migrations/` (`aws amplifygen3 local migration create` / `apply`).
+- **Storytelling:** Amplify's Node.js adapter serves `/api` from `server/index.mjs` alongside Vite's static output. Vite development middleware runs the same handler. `/api/storytelling` is optional and checks writer access and a daily usage slot with the caller's Amplify identity before invoking Bedrock Converse. The model has no database access or write tools. See [Storytelling setup](docs/STORYTELLING.md).
 
 ## Phase 1 Data Model (`migrations/20261215115807_create_phase1_family_core.sql`)
 - `public.user_profiles` — user display name, email, and bio keyed by `auth."user"(id)`.
@@ -27,6 +28,8 @@ OpenFamily is a full-stack web application built with **React, TypeScript, Vite,
   - `private.can_view_family_record(...)` — active membership plus `SHARED`, owner, or `SELECTED_MEMBERS` visibility.
 
 ## Key Flows
+The [private Vault](docs/VAULT-S3.md) uses `/api/vault` for signed transfers and `family_documents` for authorization and file state. File bytes move directly between the browser and S3. An authenticated server request validates the staged object's prefix and length before copying to its final private key.
+
 1. **Public Judge / Demo Experience:** Accessible from the landing page without sign-in, rendering synthetic data for `Our Journey` and `Our Home`.
 2. **Authenticated Onboarding:** Sign-up / sign-in via Amplify Gen 3 `/auth`, automatic `user_profiles` upsert, and atomic family creation via `public.create_family_with_admin`.
 3. **Secure Invitations:** Admins call `public.create_family_invitation`, which generates a random token, stores its SHA-256 hash, and returns the plaintext token once for a copyable link (`/?invite=<token>`). Recipients sign in with the matching email and call `public.accept_family_invitation`.

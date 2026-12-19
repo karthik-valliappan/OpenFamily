@@ -9,6 +9,7 @@ import {
   Trash2,
 } from 'lucide-react'
 import { getBackend } from '../../lib/backend'
+import { useRegion } from '../Region'
 import type { FamilyMemberRow, FamilyNote, UserProfile } from '../../types/family'
 
 export const CHAT_NOTE_TITLE = '__chat__'
@@ -56,20 +57,21 @@ function initialsFor(name: string): string {
   return `${parts[0][0]}${parts[parts.length - 1][0]}`.toUpperCase()
 }
 
-function formatTime(iso: string): string {
+function formatTime(iso: string, locale: string): string {
   const d = new Date(iso)
   if (Number.isNaN(d.getTime())) return ''
-  return d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })
+  return d.toLocaleTimeString(locale, { hour: 'numeric', minute: '2-digit' })
 }
 
-function formatDateLabel(iso: string): string {
+function formatDateLabel(iso: string, locale: string, t: ReturnType<typeof useRegion>['t']): string {
   const d = new Date(iso)
   if (Number.isNaN(d.getTime())) return ''
   const today = new Date()
-  const yesterday = new Date(Date.now() - 86400000)
-  if (d.toDateString() === today.toDateString()) return 'Today'
-  if (d.toDateString() === yesterday.toDateString()) return 'Yesterday'
-  return d.toLocaleDateString([], { month: 'short', day: 'numeric', year: 'numeric' })
+  const yesterday = new Date(today)
+  yesterday.setDate(today.getDate() - 1)
+  if (d.toDateString() === today.toDateString()) return t('Today')
+  if (d.toDateString() === yesterday.toDateString()) return t('Yesterday')
+  return d.toLocaleDateString(locale, { month: 'short', day: 'numeric', year: 'numeric' })
 }
 
 export function FamilyChatPanel({
@@ -82,6 +84,7 @@ export function FamilyChatPanel({
   isAdmin,
   onError,
 }: FamilyChatPanelProps) {
+  const { t, locale } = useRegion()
   const [messages, setMessages] = useState<FamilyNote[]>([])
   const [loading, setLoading] = useState(true)
   const [refreshing, setRefreshing] = useState(false)
@@ -127,7 +130,7 @@ export function FamilyChatPanel({
   const grouped = useMemo(() => {
     const out: { label: string; items: FamilyNote[] }[] = []
     for (const msg of messages) {
-      const label = formatDateLabel(msg.created_at)
+      const label = formatDateLabel(msg.created_at, locale, t)
       const last = out[out.length - 1]
       if (!last || last.label !== label) {
         out.push({ label, items: [msg] })
@@ -136,7 +139,7 @@ export function FamilyChatPanel({
       }
     }
     return out
-  }, [messages])
+  }, [messages, locale, t])
 
   async function handleSend(text: string) {
     const body = text.trim()
@@ -185,7 +188,7 @@ export function FamilyChatPanel({
           </div>
           <div className="min-w-0">
             <h2 className="truncate text-sm font-bold leading-tight">
-              {familyName} — Family Chat
+              {familyName} — {t('Family Chat')}
             </h2>
             <p className="truncate text-[11px] text-emerald-200/90">
               {members.length} family member{members.length === 1 ? '' : 's'} ·
@@ -269,7 +272,7 @@ export function FamilyChatPanel({
                         {msg.body}
                       </p>
                       <div className="mt-1 flex items-center justify-end gap-1 text-[10px] text-stone-500">
-                        <span>{formatTime(msg.created_at)}</span>
+                        <span>{formatTime(msg.created_at, locale)}</span>
                         {isMine && <CheckCheck className="h-3.5 w-3.5 text-sky-600" />}
                         {canDelete && (
                           <button

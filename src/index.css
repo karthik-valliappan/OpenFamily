@@ -44,6 +44,22 @@
 
 /* Print / Keepsake Story Book mode */
 @media print {
+  body:has(.yearbook[open]) #root {
+    display: none !important;
+  }
+
+  .yearbook[open] {
+    position: static;
+    width: 100%;
+    max-height: none;
+    overflow: visible;
+    background: white;
+  }
+
+  .yearbook::backdrop {
+    background: transparent;
+  }
+
   header,
   nav,
   aside,

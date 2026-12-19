@@ -7,18 +7,18 @@ import {
 } from 'react'
 import { Plus, Target, Trash2 } from 'lucide-react'
 import { getBackend } from '../../lib/backend'
+import { useRegion } from '../Region'
 import type { Budget, Expense, Visibility } from '../../types/finance'
 import {
   EXPENSE_CATEGORIES,
   VISIBILITY_LABELS,
   currentMonthInput,
-  formatCurrency,
-  formatMonth,
 } from '../../lib/finance'
 import { VisibilityFields } from './VisibilityFields'
 import type { FinancesPanelProps } from './panelTypes'
 
 export function BudgetsPanel({
+  currency,
   familyId,
   user,
   members,
@@ -27,6 +27,7 @@ export function BudgetsPanel({
   setStatusMessage,
   setErrorMessage,
 }: FinancesPanelProps) {
+  const { formatCurrency, formatMonth } = useRegion(currency)
   const [budgets, setBudgets] = useState<Budget[]>([])
   const [expenses, setExpenses] = useState<Expense[]>([])
   const [loading, setLoading] = useState(true)
@@ -211,7 +212,7 @@ export function BudgetsPanel({
                 </div>
                 <div>
                   <label className="block text-xs font-medium text-stone-700">
-                    Monthly limit (USD)
+                    Monthly limit ({currency})
                   </label>
                   <input
                     type="number"

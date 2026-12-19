@@ -17,6 +17,7 @@ import {
   Users,
   Wallet,
 } from 'lucide-react'
+import { RegionPicker, useRegion } from './Region'
 
 interface LandingViewProps {
   onOpenDemo: () => void
@@ -29,7 +30,7 @@ const MODULES = [
     name: 'Our Journey',
     tag: 'Signature · Live',
     description:
-      'A living editorial family timeline with milestones, albums, guided reflection prompts, search, filters, and print-ready Keepsake Story mode.',
+      'Keep milestones in a family timeline, then turn a favorite memory into an illustrated story card you can sign and download.',
     icon: BookHeart,
     highlight: true,
     accent: 'bg-amber-700 text-white',
@@ -89,7 +90,7 @@ const MODULES = [
     name: 'Our Vault',
     tag: 'Live',
     description:
-      'Private-by-default document registry using S3-ready key hierarchies and strict server-side PRIVATE / SHARED / SELECTED_MEMBERS isolation.',
+      'Keep PDFs and family photos together. Files start private, and you choose what to share with your family.',
     icon: FolderLock,
     highlight: false,
     accent: 'bg-stone-700 text-white',
@@ -102,7 +103,7 @@ const ARCHITECTURE_PILLARS = [
     icon: Database,
     title: 'Amplify Gen 3 + PostgreSQL RLS',
     detail:
-      '5 tracked SQL migrations with row-level security on every family table and SECURITY DEFINER helpers isolated in a private schema.',
+      'PostgreSQL enforces family membership and visibility rules on each family table.',
   },
   {
     icon: KeyRound,
@@ -120,21 +121,21 @@ const ARCHITECTURE_PILLARS = [
 
 const PREVIEW_MOMENTS = [
   {
-    date: 'Aug 2026',
+    date: '2026-08',
     title: 'Cascade Loop Road Trip',
     location: 'Mount Hood, OR',
     category: 'Adventure',
     emoji: '🏔️',
   },
   {
-    date: 'May 2025',
+    date: '2025-05',
     title: 'Grandma’s Sunday Recipe Book',
     location: 'Kitchen Table',
     category: 'Family Story',
     emoji: '📖',
   },
   {
-    date: 'Oct 2024',
+    date: '2024-10',
     title: 'Keys to Our First Home',
     location: 'Portland, OR',
     category: 'Milestone',
@@ -147,6 +148,7 @@ export function LandingView({
   onOpenAuth,
   hasInviteToken,
 }: LandingViewProps) {
+  const { t, language, formatMonth } = useRegion()
   return (
     <div className="min-h-screen bg-[#FAF7F2] text-stone-900">
       {/* Subtle top ribbon */}
@@ -159,7 +161,7 @@ export function LandingView({
 
       {/* Header */}
       <header className="sticky top-0 z-30 border-b border-stone-200/70 bg-[#FAF7F2]/90 backdrop-blur-md">
-        <div className="mx-auto flex max-w-6xl items-center justify-between px-6 py-4">
+        <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 px-4 py-3 sm:px-6">
           <div className="flex items-center gap-2.5">
             <div className="flex h-10 w-10 items-center justify-center rounded-2xl bg-gradient-to-br from-amber-700 to-amber-900 text-white shadow-sm">
               <BookHeart className="h-5 w-5" />
@@ -169,25 +171,26 @@ export function LandingView({
                 OpenFamily
               </span>
               <span className="text-[10px] font-medium uppercase tracking-widest text-stone-500">
-                Digital Family Home
+                {t('Digital Family Home')}
               </span>
             </div>
           </div>
 
-          <div className="flex items-center gap-2.5">
+          <div className="flex flex-wrap items-center gap-2.5">
+            <RegionPicker />
             <button
               type="button"
               onClick={onOpenDemo}
               className="rounded-xl border border-stone-300 bg-white px-4 py-2 text-xs font-semibold text-stone-800 shadow-xs transition hover:border-amber-400 hover:bg-amber-50"
             >
-              Interactive Demo
+              {t('Interactive Demo')}
             </button>
             <button
               type="button"
               onClick={() => onOpenAuth('signin')}
               className="rounded-xl bg-[#1C2520] px-4 py-2 text-xs font-semibold text-white shadow-xs transition hover:bg-stone-800"
             >
-              {hasInviteToken ? 'Sign In to Accept Invite' : 'Sign In'}
+              {hasInviteToken ? t('Sign In to Accept Invite') : t('Sign In')}
             </button>
           </div>
         </div>
@@ -203,18 +206,14 @@ export function LandingView({
                 Personal Expression · All 7 Core Modules Live
               </div>
 
-              <h1 className="font-display text-4xl font-semibold leading-[1.12] tracking-tight text-[#1C2520] sm:text-5xl lg:text-6xl">
-                One space.{' '}
-                <span className="italic text-amber-800">One journey.</span>
-                <br />
-                One family.
+              <h1 className={`font-display font-semibold text-[#1C2520] ${language === 'en' ? 'text-[clamp(1.65rem,7.6vw,3.6rem)] leading-[1.12] tracking-tight' : 'text-2xl leading-relaxed sm:text-4xl'}`}>
+                {t('Preserve yesterday.')}<br />
+                <span className="italic text-amber-800">{t('Organize today.')}</span><br />
+                {t('Write tomorrow.')}
               </h1>
 
               <p className="mt-6 max-w-xl text-base leading-relaxed text-stone-600 sm:text-lg">
-                Memories shouldn’t be buried in group chats, and protection
-                policies shouldn’t be scattered across old emails. OpenFamily
-                unites your family’s <strong>living story</strong> with private,
-                role-protected household coordination.
+                {t('Keep your family stories, plan everyday life together, and write letters to the future.')}
               </p>
 
               <div className="mt-8 flex flex-wrap items-center gap-3">
@@ -223,7 +222,7 @@ export function LandingView({
                   onClick={onOpenDemo}
                   className="inline-flex items-center gap-2 rounded-2xl bg-amber-700 px-6 py-3.5 text-sm font-semibold text-white shadow-md shadow-amber-900/15 transition hover:bg-amber-800"
                 >
-                  Explore Full Interactive Demo
+                  {t('Explore Full Interactive Demo')}
                   <ArrowRight className="h-4 w-4" />
                 </button>
                 <button
@@ -231,14 +230,14 @@ export function LandingView({
                   onClick={() => onOpenAuth('signup')}
                   className="rounded-2xl border border-stone-300 bg-white px-6 py-3.5 text-sm font-semibold text-stone-800 transition hover:bg-stone-100"
                 >
-                  Create Your Family Space
+                  {t('Create Your Family Space')}
                 </button>
               </div>
 
               <div className="mt-7 flex flex-wrap items-center gap-x-5 gap-y-2 text-xs font-medium text-stone-600">
                 <span className="inline-flex items-center gap-1.5">
                   <CheckCircle2 className="h-4 w-4 text-emerald-700" />
-                  No sign-up needed for judges
+                  {t('Try the demo without signing up')}
                 </span>
                 <span className="inline-flex items-center gap-1.5">
                   <CheckCircle2 className="h-4 w-4 text-emerald-700" />
@@ -246,7 +245,7 @@ export function LandingView({
                 </span>
                 <span className="inline-flex items-center gap-1.5">
                   <CheckCircle2 className="h-4 w-4 text-emerald-700" />
-                  Private by default
+                  {t('Private by default')}
                 </span>
               </div>
             </div>
@@ -257,7 +256,7 @@ export function LandingView({
                 <div className="flex items-center justify-between border-b border-stone-100 bg-gradient-to-r from-[#1C2520] to-stone-800 px-5 py-4 text-white">
                   <div>
                     <p className="text-[10px] font-semibold uppercase tracking-widest text-amber-300">
-                      Our Journey · Sample Family
+                      {t('Our Journey')} · {t('Sample Family')}
                     </p>
                     <p className="font-display mt-0.5 text-lg font-medium">
                       The Rivera-Chen Family
@@ -318,7 +317,7 @@ export function LandingView({
                               {m.title}
                             </p>
                             <span className="shrink-0 text-[10px] font-medium text-amber-800">
-                              {m.date}
+                              {formatMonth(m.date)}
                             </span>
                           </div>
                           <p className="mt-0.5 inline-flex items-center gap-1 text-[11px] text-stone-500">
@@ -582,7 +581,7 @@ export function LandingView({
                 onClick={onOpenDemo}
                 className="inline-flex items-center gap-2 rounded-2xl bg-amber-500 px-6 py-3 text-sm font-semibold text-stone-950 transition hover:bg-amber-400"
               >
-                Launch Interactive Demo
+                {t('Interactive Demo')}
                 <ArrowRight className="h-4 w-4" />
               </button>
               <button
@@ -590,7 +589,7 @@ export function LandingView({
                 onClick={() => onOpenAuth('signup')}
                 className="rounded-2xl border border-white/25 bg-white/10 px-6 py-3 text-sm font-semibold text-white transition hover:bg-white/20"
               >
-                Create Real Family Account
+                {t('Create Account')}
               </button>
             </div>
           </div>
@@ -602,7 +601,7 @@ export function LandingView({
           <div className="flex items-center gap-2">
             <BookHeart className="h-4 w-4 text-amber-700" />
             <span className="font-semibold text-stone-800">OpenFamily</span>
-            <span>· One space. One journey. One family.</span>
+            <span>· {t('Preserve yesterday.')} {t('Organize today.')} {t('Write tomorrow.')}</span>
           </div>
           <p>
             MIT Open Source · Built with AWS Amplify Gen 3 ·{' '}

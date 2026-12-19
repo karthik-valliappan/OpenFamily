@@ -6,17 +6,25 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc -b && vite build",
+    "build:amplify": "adapter-nodejs build --entrypoint server/index.mjs --route /api --static-dir dist",
     "lint": "eslint .",
+    "test": "node --test scripts/smartCapture.test.mjs scripts/storytelling.test.mjs",
+    "test:family-local": "node scripts/test-family-local.mjs",
+    "test:vault-local": "node scripts/test-vault-local.mjs",
     "preview": "vite preview",
     "test:phase1": "node scripts/test-phase1-rls.mjs",
     "test:phase2-3": "node scripts/test-phase2-3-rls.mjs",
     "test:rls": "node scripts/test-phase1-rls.mjs && node scripts/test-phase2-3-rls.mjs"
   },
   "dependencies": {
+    "@aws-amplifygen3/adapter-nodejs": "^1.0.0",
     "@aws-amplifygen3/auth-js": "^1.0.0",
     "@aws-amplifygen3/backend-client-js": "^1.0.0",
     "@aws-amplifygen3/db-js": "^1.0.0",
     "@aws-amplifygen3/postgrest-js": "^1.0.0",
+    "@aws-sdk/client-bedrock-runtime": "^3.1194.0",
+    "@aws-sdk/client-s3": "^3.1194.0",
+    "@aws-sdk/s3-request-presigner": "^3.1194.0",
     "lucide-react": "^0.562.0",
     "react": "^19.0.0",
     "react-dom": "^19.0.0"

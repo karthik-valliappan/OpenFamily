@@ -6,16 +6,16 @@ import {
 } from 'react'
 import { Pencil, PiggyBank, Plus, Trash2 } from 'lucide-react'
 import { getBackend } from '../../lib/backend'
+import { useRegion } from '../Region'
 import type { SavingsGoal, Visibility } from '../../types/finance'
 import {
   VISIBILITY_LABELS,
-  formatCurrency,
-  formatDate,
 } from '../../lib/finance'
 import { VisibilityFields } from './VisibilityFields'
 import type { FinancesPanelProps } from './panelTypes'
 
 export function SavingsGoalsPanel({
+  currency,
   familyId,
   user,
   members,
@@ -24,6 +24,7 @@ export function SavingsGoalsPanel({
   setStatusMessage,
   setErrorMessage,
 }: FinancesPanelProps) {
+  const { formatCurrency, formatDate } = useRegion(currency)
   const [goals, setGoals] = useState<SavingsGoal[]>([])
   const [loading, setLoading] = useState(true)
 
@@ -198,7 +199,7 @@ export function SavingsGoalsPanel({
                 </div>
                 <div>
                   <label className="block text-xs font-medium text-stone-700">
-                    Target amount (USD)
+                    Target amount ({currency})
                   </label>
                   <input
                     type="number"
@@ -213,7 +214,7 @@ export function SavingsGoalsPanel({
                 </div>
                 <div>
                   <label className="block text-xs font-medium text-stone-700">
-                    Saved so far (USD)
+                    Saved so far ({currency})
                   </label>
                   <input
                     type="number"

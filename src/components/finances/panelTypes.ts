@@ -1,9 +1,11 @@
+import type { Currency } from '../../lib/regional'
 import type {
   FamilyMemberRow,
   UserProfile,
 } from '../../types/family'
 
 export interface FinancesPanelProps {
+  currency: Currency
   familyId: string
   user: { id: string; email: string }
   members: FamilyMemberRow[]

@@ -1,10 +1,16 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react'
 import { BookHeart, FolderPlus, Lock, MapPin, Plus, Printer, Search, Trash2, Users } from 'lucide-react'
 import { getBackend } from '../../lib/backend'
+import { todayInput } from '../../lib/finance'
+import { StoryCard } from '../StoryCard'
+import { Yearbook } from '../Yearbook'
+import { WritingDesk } from '../WritingDesk'
+import { useRegion } from '../Region'
 import type { FamilyAlbum, FamilyMemory, Visibility } from '../../types/family'
 
 interface JourneyPanelProps {
   familyId: string
+  familyName: string
   userId: string
   canWrite: boolean
   isAdmin: boolean
@@ -21,11 +27,13 @@ const CATEGORIES: FamilyMemory['category'][] = [
 
 export function JourneyPanel({
   familyId,
+  familyName,
   userId,
   canWrite,
   isAdmin,
   onError,
 }: JourneyPanelProps) {
+  const { t, formatDate } = useRegion()
   const [memories, setMemories] = useState<FamilyMemory[]>([])
   const [albums, setAlbums] = useState<FamilyAlbum[]>([])
   const [selectedAlbumId, setSelectedAlbumId] = useState<string>('All')
@@ -40,9 +48,7 @@ export function JourneyPanel({
 
   const [title, setTitle] = useState('')
   const [category, setCategory] = useState<FamilyMemory['category']>('Milestone')
-  const [eventDate, setEventDate] = useState(() =>
-    new Date().toISOString().slice(0, 10),
-  )
+  const [eventDate, setEventDate] = useState(todayInput)
   const [location, setLocation] = useState('')
   const [story, setStory] = useState('')
   const [visibility, setVisibility] = useState<Visibility>('SHARED')
@@ -153,7 +159,7 @@ export function JourneyPanel({
           </div>
           <div>
             <h1 className="font-display text-2xl font-semibold text-[#1C2520]">
-              Our Journey
+              {t('Our Journey')}
             </h1>
             <p className="text-xs text-stone-600">
               {memories.length} memories · {albums.length} albums · Preserve your
@@ -162,6 +168,7 @@ export function JourneyPanel({
           </div>
         </div>
         <div className="no-print flex flex-wrap gap-2">
+          <Yearbook family={familyName} familyId={familyId} canWrite={canWrite} entries={memories.map(m => ({ ...m, date: m.event_date }))} />
           {memories.length > 0 && (
             <button
               type="button"
@@ -169,7 +176,7 @@ export function JourneyPanel({
               className="inline-flex items-center gap-1.5 rounded-xl border border-stone-300 bg-white px-3.5 py-2 text-xs font-semibold text-stone-800 hover:bg-stone-100"
             >
               <Printer className="h-4 w-4" />
-              Print Keepsake
+              {t('Print Keepsake')}
             </button>
           )}
           {canWrite && (
@@ -188,7 +195,7 @@ export function JourneyPanel({
                 className="inline-flex items-center gap-1.5 rounded-xl bg-amber-700 px-4 py-2 text-xs font-semibold text-white hover:bg-amber-800"
               >
                 <Plus className="h-4 w-4" />
-                {showForm ? 'Close' : 'Add Memory'}
+                {showForm ? t('Close') : t('Add Memory')}
               </button>
             </>
           )}
@@ -232,7 +239,7 @@ export function JourneyPanel({
           <div className="grid gap-4 sm:grid-cols-2">
             <div>
               <label className="block text-xs font-medium text-stone-700">
-                Title
+                {t('Title')}
               </label>
               <input
                 type="text"
@@ -245,7 +252,7 @@ export function JourneyPanel({
             </div>
             <div>
               <label className="block text-xs font-medium text-stone-700">
-                Category
+                {t('Category')}
               </label>
               <select
                 value={category}
@@ -263,7 +270,7 @@ export function JourneyPanel({
             </div>
             <div>
               <label className="block text-xs font-medium text-stone-700">
-                Date
+                {t('Date')}
               </label>
               <input
                 type="date"
@@ -275,7 +282,7 @@ export function JourneyPanel({
             </div>
             <div>
               <label className="block text-xs font-medium text-stone-700">
-                Location (Optional)
+                {t('Location (Optional)')}
               </label>
               <input
                 type="text"
@@ -289,18 +296,19 @@ export function JourneyPanel({
 
           <div>
             <label className="block text-xs font-medium text-stone-700">
-              Story
+              {t('Story')}
             </label>
             <textarea
               required
               rows={3}
               value={story}
               onChange={(e) => setStory(e.target.value)}
-              placeholder="Write the memory or milestone story..."
+              placeholder={t('Write the memory or milestone story...')}
               className="mt-1 w-full rounded-lg border border-stone-300 px-3 py-2 text-sm"
             />
           </div>
 
+          <WritingDesk kind="memory" familyId={familyId} original={story} onApply={setStory} />
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="flex flex-wrap gap-2">
               <select
@@ -308,8 +316,8 @@ export function JourneyPanel({
                 onChange={(e) => setVisibility(e.target.value as Visibility)}
                 className="rounded-lg border border-stone-300 px-3 py-2 text-xs font-medium"
               >
-                <option value="SHARED">Shared with family</option>
-                <option value="PRIVATE">Private (only me)</option>
+                <option value="SHARED">{t('Share with family')}</option>
+                <option value="PRIVATE">{t('Only me')}</option>
               </select>
               {albums.length > 0 && (
                 <select
@@ -332,7 +340,7 @@ export function JourneyPanel({
               disabled={saving}
               className="rounded-xl bg-stone-900 px-5 py-2 text-xs font-semibold text-white hover:bg-stone-800 disabled:opacity-60"
             >
-              {saving ? 'Saving...' : 'Save Memory'}
+              {saving ? t('Please wait...') : t('Save Memory')}
             </button>
           </div>
         </form>
@@ -377,7 +385,7 @@ export function JourneyPanel({
               type="text"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
-              placeholder="Search memories..."
+              placeholder={t('Search memories...')}
               className="rounded-lg border border-stone-300 bg-white py-1.5 pl-8 pr-3 text-xs"
             />
           </div>
@@ -406,7 +414,7 @@ export function JourneyPanel({
                     {m.category}
                   </span>
                   <span className="font-medium text-stone-700">
-                    {m.event_date}
+                    {formatDate(m.event_date)}
                   </span>
                   <span className="inline-flex items-center gap-1 rounded-full bg-stone-100 px-2 py-0.5 text-[11px] text-stone-600">
                     {m.visibility === 'PRIVATE' ? (
@@ -445,6 +453,7 @@ export function JourneyPanel({
               <p className="mt-2 whitespace-pre-line text-sm leading-relaxed text-stone-600">
                 {m.story}
               </p>
+              <StoryCard title={m.title} story={m.story} date={m.event_date} />
             </article>
           ))}
         </div>

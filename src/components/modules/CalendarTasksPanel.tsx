@@ -9,6 +9,8 @@ import {
   Trash2,
 } from 'lucide-react'
 import { getBackend } from '../../lib/backend'
+import { todayInput } from '../../lib/finance'
+import { useRegion } from '../Region'
 import { CHAT_NOTE_TITLE } from './FamilyChatPanel'
 import type {
   FamilyEvent,
@@ -32,6 +34,7 @@ export function CalendarTasksPanel({
   isAdmin,
   onError,
 }: CalendarTasksPanelProps) {
+  const { formatDate } = useRegion()
   const [events, setEvents] = useState<FamilyEvent[]>([])
   const [tasks, setTasks] = useState<FamilyTask[]>([])
   const [notes, setNotes] = useState<FamilyNote[]>([])
@@ -39,9 +42,7 @@ export function CalendarTasksPanel({
   const [evtTitle, setEvtTitle] = useState('')
   const [evtCategory, setEvtCategory] =
     useState<FamilyEvent['category']>('Family Event')
-  const [evtDate, setEvtDate] = useState(() =>
-    new Date().toISOString().slice(0, 10),
-  )
+  const [evtDate, setEvtDate] = useState(todayInput)
   const [evtVis, setEvtVis] = useState<Visibility>('SHARED')
 
   const [taskTitle, setTaskTitle] = useState('')
@@ -226,7 +227,8 @@ export function CalendarTasksPanel({
                     )}
                   </div>
                   <p className="text-stone-500">
-                    {ev.category} · {ev.event_date}
+                    {ev.category} · {formatDate(ev.event_date)}
+                    {ev.event_time && ` at ${ev.event_time}`}
                   </p>
                 </div>
                 {canWrite && (ev.created_by === userId || isAdmin) && (

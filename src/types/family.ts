@@ -1,3 +1,5 @@
+import type { Currency } from '../lib/regional'
+
 export type FamilyRole = 'family_admin' | 'adult_member' | 'viewer'
 
 export type MemberStatus = 'active' | 'removed'
@@ -15,6 +17,7 @@ export interface UserProfile {
 }
 
 export interface Family {
+  currency: Currency
   id: string
   name: string
   tagline: string
@@ -105,6 +108,8 @@ export interface FamilyDocument {
   file_name: string
   mime_type: string
   file_size_bytes: number
+  has_attachment: boolean
+  s3_state: 'pending' | 'ready' | 'deleting' | null
   storage_key: string
   notes: string
   visibility: Visibility

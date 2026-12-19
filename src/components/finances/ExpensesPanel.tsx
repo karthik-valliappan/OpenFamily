@@ -7,19 +7,19 @@ import {
 } from 'react'
 import { Pencil, Plus, Receipt, Trash2 } from 'lucide-react'
 import { getBackend } from '../../lib/backend'
+import { useRegion } from '../Region'
 import type { Expense, Visibility } from '../../types/finance'
 import {
   EXPENSE_CATEGORIES,
   VISIBILITY_LABELS,
   currentMonthInput,
-  formatCurrency,
-  formatDate,
   todayInput,
 } from '../../lib/finance'
 import { VisibilityFields } from './VisibilityFields'
 import { memberLabel, type FinancesPanelProps } from './panelTypes'
 
 export function ExpensesPanel({
+  currency,
   familyId,
   user,
   members,
@@ -28,6 +28,7 @@ export function ExpensesPanel({
   setStatusMessage,
   setErrorMessage,
 }: FinancesPanelProps) {
+  const { formatCurrency, formatDate, t } = useRegion(currency)
   const [expenses, setExpenses] = useState<Expense[]>([])
   const [loading, setLoading] = useState(true)
 
@@ -231,7 +232,7 @@ export function ExpensesPanel({
                 </div>
                 <div>
                   <label className="block text-xs font-medium text-stone-700">
-                    Amount (USD)
+                    {t('Amount')} ({currency})
                   </label>
                   <input
                     type="number"

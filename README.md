@@ -1,6 +1,6 @@
 # OpenFamily
 
-**One space. One journey. One family.**
+**Preserve yesterday. Organize today. Write tomorrow.**
 
 OpenFamily is an AI-powered shared digital home for couples and families. It brings family organization, financial awareness, protection planning, communication, and memories into one secure, collaborative experience.
 
@@ -32,7 +32,7 @@ OpenFamily is not intended to be only a household utility dashboard. Its **Perso
 
 ### Product promise
 
-**One space to organize your life. One journey to preserve your memories. One family, connected together.**
+**Preserve yesterday. Organize today. Write tomorrow.**
 
 ---
 
@@ -137,19 +137,21 @@ Make this module emotionally engaging and easy to use. It should be represented 
 
 - Family documents and photographs.
 - Metadata, categories, dates, and ownership.
-- Private, shared, and selected-member visibility.
-- Secure object access using backend authorization and short-lived signed URLs.
-- Document references stored in the database; binary files stored in private object storage.
+- Signed-in writers can attach a PDF, JPEG or PNG up to 20 MiB with private S3 configured, or save a reference without a file. Without a bucket, the existing 2 MiB PostgreSQL attachment option remains available.
+- New uploads default to private. Lists load metadata only. Family visibility and writer checks run before issuing temporary access links. Existing inline attachments stay readable without a storage migration.
+- See [Private Vault setup and tests](docs/VAULT-S3.md). The demo is synthetic and never uploads to S3.
 
-Suggested S3 key layout:
+### Keepsakes and reminders
 
-```text
-families/{familyId}/memories/
-families/{familyId}/documents/
-families/{familyId}/avatars/
-```
+- In Our Journey, **Family yearbook** collects shared stories by year for printing or saving as PDF. Private stories and letters are excluded.
+- Signed-in Our Journey supports time capsules. The envelope and dedication are visible to the family immediately. The letter body is separate and readable by active family members only from 00:00 UTC on the chosen date. This is a scheduled release, not end-to-end encryption.
+- Our Home lists past and upcoming recurring bill dates and active insurance renewals through the next 30 days. These are in-app reminders, not email or push notifications.
 
-Do not make family documents or photos publicly readable.
+### Language, region and currency
+
+- Use **Language & region** in the header to choose English, Tamil or Hindi for core navigation, sign-in, and keepsake controls. Translation is partial; some screens and Smart Capture commands are still in English. Family content is never automatically translated.
+- Choose dates and number formatting separately. These preferences stay in the browser. They do not change the value or currency of financial records.
+- At creation, a family chooses USD, INR, EUR or GBP for all its members. The currency is fixed at creation; existing families and the sample demo use USD. Smart Capture accepts the matching symbol or code and does not perform currency conversion.
 
 ### 3.8 Our Space — communication
 
@@ -160,7 +162,9 @@ Do not make family documents or photos publicly readable.
 
 ### 3.9 OpenFamily Intelligence — AI assistant
 
-AI should be integrated throughout the product, not presented as an unrelated chatbot.
+**Implemented: Writing desk.** In Our Journey, open Add Memory, Seal New Capsule or Family yearbook. Local templates work without AI, including in the public demo. Signed-in family writers can also opt into Amazon Bedrock when configured. Memory drafts, time capsule letters, yearbook introductions, translations and reflection questions support English, Tamil and Hindi. Writers review and edit the output before using it. Applying a draft never saves or sends a letter.
+
+See [Storytelling setup](docs/STORYTELLING.md) for local testing, data handling, limits and preview activation. The financial assistant and other tools below are future concepts, not part of this model route.
 
 Example questions:
 
@@ -302,8 +306,8 @@ For insurance, distinguish the policyholder from covered members. A family polic
 | Charts | Recharts where useful |
 | Authentication | Current Amplify-supported authentication |
 | Data | Current Amplify-managed data/backend approach |
-| File storage | Private S3 integration when implemented |
-| AI | Amazon Bedrock, introduced after core workflows |
+| File storage | Optional private S3 up to 20 MiB per file, plus legacy PostgreSQL attachments |
+| AI | Optional server-side Amazon Bedrock Converse for reviewed writing drafts |
 | Scheduled reminders | EventBridge or suitable managed scheduling, later |
 | Email | SES, later if needed |
 | Observability | CloudWatch |
@@ -385,6 +389,9 @@ npm run build
 
 # Option A: run against the local Amplify Gen 3 stack (requires Docker)
 aws amplifygen3 local run
+# If Windows reserves port 54323, use: aws amplifygen3 local run --gui-port 15432
+# Second terminal, Node 24: creates synthetic local accounts and a family, retained for inspection.
+npm run test:family-local
 # In a second terminal, point the test script at the local endpoint and key
 export AMPLIFY_BACKEND_URL=http://localhost:3001
 export AMPLIFY_BACKEND_PUBLISHABLE_KEY=hpk_v1.local
@@ -405,6 +412,8 @@ Never commit `.env*`, `.secrets/`, `amplify.local.json`, `docs/proof-private/`, 
 
 ## 8. Suggested delivery roadmap
 
+See the [next-phase plan](docs/NEXT-PHASE.md) for the installable mobile app, offline privacy requirements and release checks.
+
 | Phase | Scope | Status |
 |---|---|---|
 | Phase 1 | Foundation, authentication, family onboarding, secure dashboard | Delivered |
@@ -413,7 +422,7 @@ Never commit `.env*`, `.secrets/`, `amplify.local.json`, `docs/proof-private/`, 
 | Phase 4 | Calendar, events, reminders | Planned |
 | Phase 5 | Our Journey, milestones, photos, albums, private S3 storage | Planned |
 | Phase 6 | Tasks, grocery lists, family space | Planned |
-| Phase 7 | Bedrock assistant, contextual search, summaries, controlled actions | Planned |
+| Phase 7 | Bedrock writing drafts and on-device templates; broader assistant tools remain planned | Implemented locally; cloud inference unverified |
 | Phase 8 | Security hardening, accessibility, performance, demo readiness | Planned |
 
 Prioritize a complete, coherent user journey over partially implemented modules.
@@ -546,7 +555,7 @@ Only demonstrate features that are actually deployed and working. Use clearly id
 
 ### 9.6 AWS Builder Center article structure (minimum 500 words)
 
-Suggested title: **Building OpenFamily with AWS Amplify: One Space, One Journey, One Family**
+Suggested title: **Building OpenFamily with AWS Amplify: Preserve yesterday. Organize today. Write tomorrow.**
 
 The article must cover every required item:
 1. Problem and target users.
@@ -655,4 +664,4 @@ OpenFamily succeeds when a family can use one trusted digital space to coordinat
 
 The first release should prove the secure family foundation. Subsequent releases should deliver useful family workflows. AI should make those workflows easier without compromising privacy or control.
 
-**OpenFamily — One space. One journey. One family.**
+**OpenFamily — Preserve yesterday. Organize today. Write tomorrow.**

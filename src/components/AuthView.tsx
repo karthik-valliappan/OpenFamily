@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from 'react'
 import { ArrowLeft, BookHeart, MailCheck } from 'lucide-react'
 import { getBackend, isBackendConfigured } from '../lib/backend'
+import { RegionPicker, useRegion } from './Region'
 
 interface AuthViewProps {
   initialMode: 'signin' | 'signup'
@@ -15,6 +16,7 @@ export function AuthView({
   onBack,
   onAuthenticated,
 }: AuthViewProps) {
+  const { t } = useRegion()
   const [mode, setMode] = useState<'signin' | 'signup'>(initialMode)
   const [name, setName] = useState('')
   const [email, setEmail] = useState('')
@@ -80,13 +82,14 @@ export function AuthView({
   return (
     <div className="min-h-screen bg-stone-50 px-6 py-10">
       <div className="mx-auto max-w-md">
+        <div className="float-right"><RegionPicker /></div>
         <button
           type="button"
           onClick={onBack}
           className="mb-6 inline-flex items-center gap-1.5 text-sm font-medium text-stone-600 hover:text-stone-900"
         >
           <ArrowLeft className="h-4 w-4" />
-          Back to OpenFamily
+          {t('Back to OpenFamily')}
         </button>
 
         <div className="rounded-2xl border border-stone-200 bg-white p-7 shadow-xs">
@@ -97,11 +100,11 @@ export function AuthView({
             <div>
               <h1 className="text-lg font-bold text-stone-900">
                 {mode === 'signin'
-                  ? 'Sign in to OpenFamily'
-                  : 'Create your OpenFamily account'}
+                  ? t('Sign in to OpenFamily')
+                  : t('Create your OpenFamily account')}
               </h1>
               <p className="text-xs text-stone-500">
-                One space. One journey. One family.
+                {t('Preserve yesterday.')} {t('Organize today.')} {t('Write tomorrow.')}
               </p>
             </div>
           </div>
@@ -126,7 +129,7 @@ export function AuthView({
             {mode === 'signup' && (
               <div>
                 <label className="block text-xs font-medium text-stone-700">
-                  Full Name
+                  {t('Full Name')}
                 </label>
                 <input
                   type="text"
@@ -141,7 +144,7 @@ export function AuthView({
 
             <div>
               <label className="block text-xs font-medium text-stone-700">
-                Email Address
+                {t('Email Address')}
               </label>
               <input
                 type="email"
@@ -155,7 +158,7 @@ export function AuthView({
 
             <div>
               <label className="block text-xs font-medium text-stone-700">
-                Password
+                {t('Password')}
               </label>
               <input
                 type="password"
@@ -163,7 +166,7 @@ export function AuthView({
                 minLength={8}
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
-                placeholder="Minimum 8 characters"
+                placeholder={t('Minimum 8 characters')}
                 className="mt-1 w-full rounded-lg border border-stone-300 px-3 py-2 text-sm focus:border-amber-700 focus:outline-none"
               />
             </div>
@@ -174,17 +177,17 @@ export function AuthView({
               className="w-full rounded-xl bg-amber-700 py-2.5 text-sm font-semibold text-white transition hover:bg-amber-800 disabled:opacity-60"
             >
               {loading
-                ? 'Please wait...'
+                ? t('Please wait...')
                 : mode === 'signin'
-                  ? 'Sign In'
-                  : 'Create Account'}
+                  ? t('Sign In')
+                  : t('Create Account')}
             </button>
           </form>
 
           <div className="mt-5 border-t border-stone-100 pt-4 text-center text-xs text-stone-600">
             {mode === 'signin' ? (
               <>
-                New to OpenFamily?{' '}
+                {t('New to OpenFamily?')}{' '}
                 <button
                   type="button"
                   onClick={() => {
@@ -193,12 +196,12 @@ export function AuthView({
                   }}
                   className="font-semibold text-amber-800 hover:underline"
                 >
-                  Create an account
+                  {t('Create Account')}
                 </button>
               </>
             ) : (
               <>
-                Already have an account?{' '}
+                {t('Already have an account?')}{' '}
                 <button
                   type="button"
                   onClick={() => {
@@ -207,7 +210,7 @@ export function AuthView({
                   }}
                   className="font-semibold text-amber-800 hover:underline"
                 >
-                  Sign in
+                  {t('Sign In')}
                 </button>
               </>
             )}

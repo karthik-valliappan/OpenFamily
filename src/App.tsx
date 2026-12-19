@@ -1,9 +1,10 @@
-import { useCallback, useEffect, useState } from 'react'
-import { AuthView } from './components/AuthView'
-import { DemoExperience } from './components/DemoExperience'
-import { FamilyDashboard } from './components/FamilyDashboard'
+import { lazy, useCallback, useEffect, useState } from 'react'
 import { LandingView } from './components/LandingView'
 import { getBackend, isBackendConfigured } from './lib/backend'
+
+const DemoExperience = lazy(() => import('./components/DemoExperience').then(m => ({ default: m.DemoExperience })))
+const FamilyDashboard = lazy(() => import('./components/FamilyDashboard').then(m => ({ default: m.FamilyDashboard })))
+const AuthView = lazy(() => import('./components/AuthView').then(m => ({ default: m.AuthView })))
 
 type Screen = 'landing' | 'demo' | 'auth' | 'dashboard'
 

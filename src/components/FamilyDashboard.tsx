@@ -12,16 +12,20 @@ import {
   Plus,
   Settings,
   Shield,
-  Sparkles,
   UserPlus,
   Users,
   Wallet,
   XCircle,
 } from 'lucide-react'
 import { getBackend } from '../lib/backend'
+import type { Currency } from '../lib/regional'
+import { CurrencyField, RegionPicker, useRegion } from './Region'
+import { FamilyCapture } from './FamilyCapture'
+import { FamilyReminders } from './FamilyReminders'
 import { FinancesView } from './finances/FinancesView'
 import { CalendarTasksPanel } from './modules/CalendarTasksPanel'
 import { FamilyChatPanel } from './modules/FamilyChatPanel'
+import { FamilyLetters } from './modules/FamilyLetters'
 import { JourneyPanel } from './modules/JourneyPanel'
 import { VaultPanel } from './modules/VaultPanel'
 import type {
@@ -47,19 +51,21 @@ interface FamilyDashboardProps {
   onSignedOut: () => void
 }
 
-const COMING_SOON_MODULES = [
-  { name: 'OpenFamily AI (Bedrock)', phase: 'AI Phase (Excluded for now)', icon: Sparkles },
-]
-
 export function FamilyDashboard({
   user,
   initialInviteToken,
   onClearInviteToken,
   onSignedOut,
 }: FamilyDashboardProps) {
+  const { t } = useRegion()
   const [tab, setTab] = useState<
     'home' | 'journey' | 'chat' | 'finances' | 'calendar' | 'vault' | 'settings'
   >('home')
+  const [financeStart, setFinanceStart] = useState<'bills' | 'insurance' | 'expenses'>('expenses')
+  function openFinances(start: typeof financeStart = 'expenses') {
+    setFinanceStart(start)
+    setTab('finances')
+  }
   const [loading, setLoading] = useState(true)
   const [statusMessage, setStatusMessage] = useState<string | null>(null)
   const [errorMessage, setErrorMessage] = useState<string | null>(null)
@@ -86,6 +92,7 @@ export function FamilyDashboard({
 
   const [newFamilyName, setNewFamilyName] = useState('')
   const [newFamilyTagline, setNewFamilyTagline] = useState('')
+  const [newCurrency, setNewCurrency] = useState<Currency>('USD')
   const [creatingFamily, setCreatingFamily] = useState(false)
 
   const [inviteEmail, setInviteEmail] = useState('')
@@ -180,7 +187,7 @@ export function FamilyDashboard({
     })
   }, [])
 
-  const bootstrap = useCallback(async () => {
+  const bootstrap = useCallback(async (preferredId?: string) => {
     setLoading(true)
     setErrorMessage(null)
     try {
@@ -236,8 +243,8 @@ export function FamilyDashboard({
 
       if (famList.length > 0) {
         const targetId =
-          selectedFamilyId && famList.some((f) => f.id === selectedFamilyId)
-            ? selectedFamilyId
+          preferredId && famList.some((f) => f.id === preferredId)
+            ? preferredId
             : famList[0].id
         setSelectedFamilyId(targetId)
         await loadFamilyDetails(targetId)
@@ -249,7 +256,7 @@ export function FamilyDashboard({
     } finally {
       setLoading(false)
     }
-  }, [loadFamilyDetails, selectedFamilyId, user.email, user.id, user.name])
+  }, [loadFamilyDetails, user.email, user.id, user.name])
 
   useEffect(() => {
     void bootstrap()
@@ -269,7 +276,8 @@ export function FamilyDashboard({
     setStatusMessage(null)
     try {
       const backend = getBackend()
-      const { data, error } = await backend.rpc('create_family_with_admin', {
+      const { data, error } = await backend.rpc('create_family_in_currency', {
+        p_currency: newCurrency,
         p_name: newFamilyName.trim(),
         p_tagline: newFamilyTagline.trim(),
       })
@@ -281,8 +289,8 @@ export function FamilyDashboard({
       setNewFamilyName('')
       setNewFamilyTagline('')
       setStatusMessage(`Created family "${created.name}".`)
-      setSelectedFamilyId(created.id)
-      await bootstrap()
+      setNewCurrency('USD')
+      await bootstrap(created.id)
     } finally {
       setCreatingFamily(false)
     }
@@ -309,7 +317,7 @@ export function FamilyDashboard({
     if (joined?.family_id) {
       setSelectedFamilyId(joined.family_id)
     }
-    await bootstrap()
+    await bootstrap(joined?.family_id ?? selectedFamilyId ?? undefined)
   }
 
   async function handleIssueInvite(e: FormEvent) {
@@ -461,7 +469,8 @@ export function FamilyDashboard({
             </div>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="flex min-w-0 flex-wrap items-center gap-2">
+            <RegionPicker currency={selectedFamily?.currency} />
             {families.length > 0 && (
               <select
                 aria-label="Selected family"
@@ -471,7 +480,7 @@ export function FamilyDashboard({
               >
                 {families.map((f) => (
                   <option key={f.id} value={f.id}>
-                    {f.name}
+                    {f.name} · {f.currency}
                   </option>
                 ))}
               </select>
@@ -487,7 +496,7 @@ export function FamilyDashboard({
               }`}
             >
               <Home className="h-3.5 w-3.5" />
-              Our Home
+              {t('Our Home')}
             </button>
 
             <button
@@ -500,7 +509,7 @@ export function FamilyDashboard({
               }`}
             >
               <BookHeart className="h-3.5 w-3.5" />
-              Our Journey
+              {t('Our Journey')}
             </button>
 
             <button
@@ -513,12 +522,12 @@ export function FamilyDashboard({
               }`}
             >
               <MessageCircle className="h-3.5 w-3.5" />
-              Family Chat
+              {t('Family Chat')}
             </button>
 
             <button
               type="button"
-              onClick={() => setTab('finances')}
+              onClick={() => openFinances()}
               className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-medium ${
                 tab === 'finances'
                   ? 'bg-stone-900 text-white'
@@ -526,7 +535,7 @@ export function FamilyDashboard({
               }`}
             >
               <Wallet className="h-3.5 w-3.5" />
-              Finances &amp; Insurance
+              {t('Finances & Insurance')}
             </button>
 
             <button
@@ -539,7 +548,7 @@ export function FamilyDashboard({
               }`}
             >
               <Calendar className="h-3.5 w-3.5" />
-              Calendar &amp; Tasks
+              {t('Calendar & Tasks')}
             </button>
 
             <button
@@ -552,7 +561,7 @@ export function FamilyDashboard({
               }`}
             >
               <FolderLock className="h-3.5 w-3.5" />
-              Our Vault
+              {t('Our Vault')}
             </button>
 
             <button
@@ -565,7 +574,7 @@ export function FamilyDashboard({
               }`}
             >
               <Settings className="h-3.5 w-3.5" />
-              Family &amp; Roles
+              {t('Family & Roles')}
             </button>
 
             {selectedFamily && (
@@ -636,7 +645,7 @@ export function FamilyDashboard({
               className="inline-flex items-center gap-1.5 rounded-lg border border-stone-300 px-3 py-1.5 text-xs font-medium text-stone-700 hover:bg-stone-100"
             >
               <LogOut className="h-3.5 w-3.5" />
-              Sign Out
+              {t('Sign Out')}
             </button>
           </div>
         </div>
@@ -689,7 +698,7 @@ export function FamilyDashboard({
         ) : !selectedFamily ? (
           <section className="mx-auto max-w-lg rounded-2xl border border-stone-200 bg-white p-7">
             <h2 className="text-lg font-bold text-stone-900">
-              Create Your First Family Space
+              {t('Create Your Family Space')}
             </h2>
             <p className="mt-1 text-sm text-stone-600">
               Start your shared digital home. You will become the family
@@ -698,7 +707,7 @@ export function FamilyDashboard({
             <form onSubmit={handleCreateFamily} className="mt-5 space-y-4">
               <div>
                 <label className="block text-xs font-medium text-stone-700">
-                  Family Name
+                  {t('Family Name')}
                 </label>
                 <input
                   type="text"
@@ -711,7 +720,7 @@ export function FamilyDashboard({
               </div>
               <div>
                 <label className="block text-xs font-medium text-stone-700">
-                  Family Tagline (Optional)
+                  {t('Family Tagline (Optional)')}
                 </label>
                 <input
                   type="text"
@@ -721,25 +730,34 @@ export function FamilyDashboard({
                   className="mt-1 w-full rounded-lg border border-stone-300 px-3 py-2 text-sm"
                 />
               </div>
+              <CurrencyField value={newCurrency} onChange={setNewCurrency} />
               <button
                 type="submit"
                 disabled={creatingFamily}
                 className="inline-flex items-center gap-2 rounded-xl bg-amber-700 px-5 py-2.5 text-sm font-semibold text-white hover:bg-amber-800 disabled:opacity-60"
               >
                 <Plus className="h-4 w-4" />
-                {creatingFamily ? 'Creating...' : 'Create Family'}
+                {creatingFamily ? t('Please wait...') : t('Create Family')}
               </button>
             </form>
           </section>
         ) : tab === 'journey' ? (
-          <JourneyPanel
-            key={selectedFamily.id}
-            familyId={selectedFamily.id}
-            userId={user.id}
-            canWrite={canWriteFinance}
-            isAdmin={isAdmin}
-            onError={setErrorMessage}
-          />
+          <div className="space-y-6" key={selectedFamily.id}>
+            <JourneyPanel
+              familyId={selectedFamily.id}
+              familyName={selectedFamily.name}
+              userId={user.id}
+              canWrite={canWriteFinance}
+              isAdmin={isAdmin}
+              onError={setErrorMessage}
+            />
+            <FamilyLetters
+              familyId={selectedFamily.id}
+              userId={user.id}
+              memberProfiles={memberProfiles}
+              canWrite={canWriteFinance}
+            />
+          </div>
         ) : tab === 'chat' ? (
           <FamilyChatPanel
             key={selectedFamily.id}
@@ -772,6 +790,8 @@ export function FamilyDashboard({
           />
         ) : tab === 'finances' ? (
           <FinancesView
+            currency={selectedFamily.currency}
+            initialTab={financeStart}
             key={selectedFamily.id}
             familyId={selectedFamily.id}
             user={{ id: user.id, email: user.email }}
@@ -837,6 +857,26 @@ export function FamilyDashboard({
                 </div>
               </div>
 
+              {canWriteFinance && (
+                <FamilyCapture
+                  currency={selectedFamily.currency}
+                  key={selectedFamily.id}
+                  familyId={selectedFamily.id}
+                  familyName={selectedFamily.name}
+                  onSaved={(destination, count) => {
+                    setHomeCounts(prev => ({
+                      ...prev,
+                      memories: prev.memories + (destination === 'memory' ? 1 : 0),
+                      events: prev.events + (destination === 'event' ? 1 : 0),
+                      pendingTasks: prev.pendingTasks + (destination === 'grocery' ? count : 0),
+                    }))
+                    setStatusMessage('Saved to your family space.')
+                    if (destination === 'expense') openFinances()
+                    else setTab(destination === 'memory' ? 'journey' : 'calendar')
+                  }}
+                />
+              )}
+
               <div className="rounded-2xl border border-stone-200 bg-white p-6">
                 <h2 className="text-base font-semibold text-stone-900">
                   Family Modules
@@ -855,7 +895,7 @@ export function FamilyDashboard({
                   >
                     <BookHeart className="h-5 w-5 text-amber-700" />
                     <p className="mt-2 text-sm font-semibold text-stone-900">
-                      Our Journey
+                      {t('Our Journey')}
                     </p>
                     <p className="mt-0.5 text-xs text-stone-600">
                       Milestones &amp; albums
@@ -864,12 +904,12 @@ export function FamilyDashboard({
 
                   <button
                     type="button"
-                    onClick={() => setTab('finances')}
+                    onClick={() => openFinances()}
                     className="rounded-xl border border-stone-200 bg-stone-50/70 p-4 text-left transition hover:bg-stone-100"
                   >
                     <Wallet className="h-5 w-5 text-amber-700" />
                     <p className="mt-2 text-sm font-semibold text-stone-900">
-                      Finances &amp; Insurance
+                      {t('Finances & Insurance')}
                     </p>
                     <p className="mt-0.5 text-xs text-stone-600">
                       Budgets, bills &amp; policies
@@ -883,7 +923,7 @@ export function FamilyDashboard({
                   >
                     <Calendar className="h-5 w-5 text-amber-700" />
                     <p className="mt-2 text-sm font-semibold text-stone-900">
-                      Calendar, Tasks &amp; Space
+                      {t('Calendar & Tasks')}
                     </p>
                     <p className="mt-0.5 text-xs text-stone-600">
                       Events, groceries &amp; notes
@@ -897,39 +937,19 @@ export function FamilyDashboard({
                   >
                     <FolderLock className="h-5 w-5 text-amber-700" />
                     <p className="mt-2 text-sm font-semibold text-stone-900">
-                      Our Vault
+                      {t('Our Vault')}
                     </p>
                     <p className="mt-0.5 text-xs text-stone-600">
-                      Private document registry
+                      Documents &amp; photos
                     </p>
                   </button>
                 </div>
 
-                <div className="mt-4 grid gap-3 sm:grid-cols-2">
-                  {COMING_SOON_MODULES.map((mod) => {
-                    const Icon = mod.icon
-                    return (
-                      <div
-                        key={mod.name}
-                        className="flex items-center justify-between rounded-xl border border-stone-200 bg-stone-50/70 p-3.5"
-                      >
-                        <div className="flex items-center gap-2.5">
-                          <Icon className="h-4 w-4 text-amber-700" />
-                          <span className="text-sm font-medium text-stone-800">
-                            {mod.name}
-                          </span>
-                        </div>
-                        <span className="rounded-full bg-stone-200/70 px-2 py-0.5 text-[11px] font-medium text-stone-600">
-                          {mod.phase}
-                        </span>
-                      </div>
-                    )
-                  })}
-                </div>
               </div>
             </section>
 
             <aside className="space-y-5">
+              <FamilyReminders key={selectedFamily.id} familyId={selectedFamily.id} onOpen={openFinances} />
               <div className="rounded-2xl border border-stone-200 bg-white p-5">
                 <div className="flex items-center gap-2 text-sm font-semibold text-stone-900">
                   <Users className="h-4 w-4 text-amber-700" />
@@ -1001,7 +1021,7 @@ export function FamilyDashboard({
 
               <div className="rounded-2xl border border-stone-200 bg-white p-6">
                 <h2 className="text-base font-semibold text-stone-900">
-                  Create Another Family
+                  {t('Create Another Family')}
                 </h2>
                 <form onSubmit={handleCreateFamily} className="mt-4 space-y-3">
                   <input
@@ -1009,22 +1029,23 @@ export function FamilyDashboard({
                     required
                     value={newFamilyName}
                     onChange={(e) => setNewFamilyName(e.target.value)}
-                    placeholder="Family name"
+                    placeholder={t('Family Name')}
                     className="w-full rounded-lg border border-stone-300 px-3 py-2 text-sm"
                   />
                   <input
                     type="text"
                     value={newFamilyTagline}
                     onChange={(e) => setNewFamilyTagline(e.target.value)}
-                    placeholder="Tagline (optional)"
+                    placeholder={t('Family Tagline (Optional)')}
                     className="w-full rounded-lg border border-stone-300 px-3 py-2 text-sm"
                   />
+                  <CurrencyField value={newCurrency} onChange={setNewCurrency} />
                   <button
                     type="submit"
                     disabled={creatingFamily}
                     className="rounded-lg border border-stone-300 px-4 py-2 text-xs font-semibold text-stone-800 hover:bg-stone-100"
                   >
-                    {creatingFamily ? 'Creating...' : 'Create Family'}
+                    {creatingFamily ? t('Please wait...') : t('Create Family')}
                   </button>
                 </form>
               </div>
